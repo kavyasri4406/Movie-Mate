@@ -20,8 +20,10 @@ MAX_BODY = 8 * 1024 * 1024
 SESSION_DAYS = 30
 PBKDF2_ROUNDS = 200_000
 USERNAME = re.compile(r'^[a-z0-9_.+@-]{3,80}$')   # a plain name or an email address
+IMG_URL = re.compile(r'^https://images\.metahub\.space/(poster|background|logo)/(small|medium|large)/tt\d{5,10}/img$')
 CINE_PATH = re.compile(r'^(catalog|meta)/(movie|series)/[A-Za-z0-9_=%.:+\-]{1,200}\.json$')
 CINE_CACHE = {}                      # path -> (time, body)
+IMG_CACHE = {}
 FAILS = {}                           # (ip, username) -> recent failed login times
 
 
@@ -202,6 +204,28 @@ def cinemeta(path):
     return 200, body
 
 
+def poster(url):
+    """Fetch one poster image for the share card (cached). Returns (status, bytes, content type)."""
+    hit = IMG_CACHE.get(url)
+    if hit and hit[0] > time.time() - 86400:
+        return 200, hit[1], hit[2]
+    req = urllib.request.Request(url, headers={'User-Agent': 'MovieShelf/1.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            ctype = r.headers.get('Content-Type', '')
+            body = r.read(5_000_001)
+    except urllib.error.HTTPError as e:
+        return e.code, b'', 'text/plain'
+    except Exception:
+        return 502, b'', 'text/plain'
+    if not ctype.startswith('image/') or len(body) > 5_000_000:
+        return 502, b'', 'text/plain'
+    if len(IMG_CACHE) > 300:
+        IMG_CACHE.clear()
+    IMG_CACHE[url] = (time.time(), body, ctype)
+    return 200, body, ctype
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = 'MovieShelf/1.0'
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.webmanifest': 'application/manifest+json', '.js': 'text/javascript'}
@@ -214,9 +238,9 @@ class Handler(SimpleHTTPRequestHandler):
     def send_json(self, code, obj):
         self.send_bytes(code, json.dumps(obj).encode())
 
-    def send_bytes(self, code, body, cache='no-store'):
+    def send_bytes(self, code, body, cache='no-store', ctype='application/json'):
         self.send_response(code)
-        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', cache)
         self.end_headers()
@@ -272,6 +296,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(400, {'error': 'Bad movie request'})
             code, body = cinemeta(p)
             return self.send_bytes(code, body, 'public, max-age=3600' if code == 200 else 'no-store')
+        if (method, name) == ('GET', 'img'):         # posters for the share card
+            u = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('u', [''])[0]
+            if not IMG_URL.match(u):
+                return self.send_json(400, {'error': 'Bad image request'})
+            code, body, ctype = poster(u)
+            return self.send_bytes(code, body, 'public, max-age=86400' if code == 200 else 'no-store', ctype)
         try:
             body = self.read_json() if method != 'GET' else {}
         except ValueError as e:

@@ -64,6 +64,9 @@
   .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
   .lrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}.lrow::-webkit-scrollbar{display:none}
   .lrow .chip{padding:6px 12px}
+  .pl{color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted)}
+  .phead p{margin:0}
+  .cardimg{display:block;width:62%;margin:6px auto 0;border-radius:14px;box-shadow:0 8px 30px #0008}
   .lin{flex:none;display:flex;gap:4px;align-items:center}
   .lin input{width:118px;padding:6px 10px;font-size:13px;border-radius:999px}
   .lin button{padding:6px 12px;border-radius:999px;background:var(--accent);color:var(--accentfg);font:600 13px system-ui,sans-serif}
@@ -438,10 +441,11 @@ function render(){
   renderNav();$('#view').scrollTop=0;
   $('#fabw').innerHTML=!page&&['home','movies'].includes(tab)?`<button class="fab" id="fab" aria-label="Add a movie">${ic(I.plus)}</button>`:'';
   if($('#fab'))$('#fab').onclick=()=>addMovie();
-  if(page)return page.type==='movie'?vMovie():page.type==='theme'?vTheme():null;
+  if(page)return page.type==='movie'?vMovie():page.type==='theme'?vTheme():page.type==='person'?vPerson():null;
   ({home:vHome,movies:vMovies,reviews:vReviews,stats:vStats,profile:vProfile})[tab]();
 }
 function openMovie(m){closeModal();page={type:'movie',id:m.id,prev:page};render()}
+function openPerson(name,seed){closeModal();page={type:'person',name,seed,prev:page};render()}
 function repaint(){const v=$('#view'),y=v.scrollTop;render();v.scrollTop=y}
 
 /* ---------- add a movie: search ---------- */
@@ -720,7 +724,7 @@ function vMovie(){
   const meta=[m.years||m.year,m.type==='series'?'TV show':'',m.runtime&&m.runtime+' min'+(m.type==='series'?' / ep':''),m.imdbRating&&'IMDb '+m.imdbRating].filter(Boolean).join(' · ');
   const st=m.status;
   v.innerHTML=`<div class="hero" style="background-image:${m.bg?`url('${esc(m.bg)}')`:`linear-gradient(160deg,${PAL[hash(m.title)%PAL.length].join(',')})`}"><button class="back" id="pb" aria-label="Back">‹</button>${RO?'':'<button class="more" id="pm" aria-label="More">⋯</button>'}</div>
-    <div class="mhead"><span class="c">${postHTML(m,true)}</span><div style="min-width:0;padding-bottom:4px"><b>${esc(m.title)}</b><span>${esc(meta)}</span>${m.director?`<span>Directed by ${esc(m.director)}</span>`:''}</div></div>
+    <div class="mhead"><span class="c">${postHTML(m,true)}</span><div style="min-width:0;padding-bottom:4px"><b>${esc(m.title)}</b><span>${esc(meta)}</span>${m.director?`<span>Directed by ${people(m.director.split(', '),RO)}</span>`:''}</div></div>
     ${m.genres.length?`<div class="tags">${m.genres.map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>`:''}
     ${RO?`<div style="margin:12px 0">${st==='watched'?`Watched${tw>1?` ${tw} times`:''} ${starsTxt(m.rating)}`:STATUS[st]}${m.liked?' <span style="color:#ff4d6d">♥ Liked</span>':''}</div>`:`
     <div class="acts">
@@ -738,14 +742,15 @@ function vMovie(){
       <div class="stars" id="rs"></div>
       <textarea id="rv" placeholder="Write what you thought…" style="margin-top:8px">${esc(m.review||'')}</textarea>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px"><span class="saved" id="sv" style="margin:0">Watched on</span><input type="date" id="wdate" value="${esc(m.watched||'')}" max="${today()}" style="max-width:150px;padding:6px 8px;font-size:13px" aria-label="Date watched"></div>
-      ${st==='watched'?`<div class="saved" style="margin:10px 0 6px">Watched in</div><div class="lrow" id="mlang"></div>`:''}`}
+      ${st==='watched'?`<div class="saved" style="margin:10px 0 6px">Watched in</div><div class="lrow" id="mlang"></div>`:''}
+      ${st==='watched'&&(m.rating||m.review)?`<button class="btn sm" id="shr" style="margin-top:12px">${ic(I.share||I.play,15)} Share as image</button>`:''}`}
       ${RO&&m.lang?`<div class="muted" style="font-size:13px;margin-top:6px">Watched in ${esc(m.lang)}</div>`:''}
       ${m.watches.length?`<div style="margin-top:10px"><div class="sec" style="margin:6px 0">Earlier watches</div>${m.watches.slice().reverse().map((w,i)=>`<div class="hist"><div><b>${nice(w.date)}${w.lang?` · ${esc(w.lang)}`:''}</b>${starsTxt(w.rating)}${w.review?`<p>${esc(w.review)}</p>`:''}</div>${RO?'':`<button class="x" data-wx="${m.watches.length-1-i}">Remove</button>`}</div>`).join('')}</div>`:''}
     </div>`:''}
     ${st==='watching'&&!RO?`<div class="row" style="margin-bottom:12px"><button class="btn" id="lt">${ic(I.clock,17)} Log time</button><button class="btn y" id="fin">${ic(I.check,17)} Finished</button></div>`:''}
     <div class="box">${m.plot?`<p class="plot">${esc(m.plot)}</p>`:''}<dl class="kv">
-      ${m.director?`<dt>Director</dt><dd>${esc(m.director)}</dd>`:''}${m.writer?`<dt>Writer</dt><dd>${esc(m.writer)}</dd>`:''}
-      ${m.cast.length?`<dt>Cast</dt><dd>${esc(m.cast.join(', '))}</dd>`:''}${m.runtime?`<dt>Runtime</dt><dd>${m.runtime} min${m.type==='series'?' per episode':` (${Math.floor(m.runtime/60)}h ${m.runtime%60}m)`}</dd>`:''}
+      ${m.director?`<dt>Director</dt><dd>${people(m.director.split(', '),RO)}</dd>`:''}${m.writer?`<dt>Writer</dt><dd>${esc(m.writer)}</dd>`:''}
+      ${m.cast.length?`<dt>Cast</dt><dd>${people(m.cast,RO)}</dd>`:''}${m.runtime?`<dt>Runtime</dt><dd>${m.runtime} min${m.type==='series'?' per episode':` (${Math.floor(m.runtime/60)}h ${m.runtime%60}m)`}</dd>`:''}
       ${m.added&&!RO?`<dt>Added</dt><dd>${nice(m.added)}</dd>`:''}</dl>
       ${m.imdb&&/^tt/.test(m.imdb)?`<a class="btn sm" style="margin-top:12px" href="https://www.imdb.com/title/${esc(m.imdb)}/" target="_blank" rel="noopener">Open on IMDb</a>`:''}</div>
     ${RO?'':`<div class="box"><h3>Lists<button id="nl2">＋ New list</button></h3><div class="lchips">${S.lists.length?S.lists.map(l=>`<button class="chip${l.movies.includes(m.id)?' on':''}" data-l="${l.id}">${esc(l.name)}</button>`).join(''):'<span class="muted" style="font-size:13px">Make lists like “Comfort movies” or “Watch with friends”.</span>'}</div></div>
@@ -754,6 +759,8 @@ function vMovie(){
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   if($('#trl'))$('#trl').onclick=()=>trailerModal(m);
   if(RO)return;
+  $$('[data-p]',v).forEach(b=>b.onclick=()=>openPerson(b.dataset.p,m.imdb));
+  if($('#shr'))$('#shr').onclick=()=>shareReview(m);
   if(m.imdb)filled.then(()=>similarTo(m)).then(l=>{if(page&&page.id===m.id)extRow($('#sim'),l,'No similar movies found.')});
   $('#pm').onclick=()=>openModal(`<h2>${esc(m.title)}</h2><div class="stack"><button class="btn" id="ed">${ic(I.pen,17)} Edit details</button><button class="btn" id="lg">${ic(I.clock,17)} Log watching time</button><button class="btn r" id="rm">${ic(I.trash,17)} Remove from my movies</button></div>`,()=>{
     $('#ed').onclick=()=>editModal(m);$('#lg').onclick=()=>logTimeModal(m);
@@ -779,6 +786,145 @@ function vMovie(){
   $('#nl2').onclick=()=>listModal(null,m.id);
   $('#an').onclick=()=>noteModal(null,m.id);
   $$('[data-n]',v).forEach(b=>b.onclick=()=>noteModal(S.notes.find(n=>n.id===b.dataset.n)));
+}
+/* ---------- an actor's or director's page ---------- */
+const people=(names,ro)=>names.filter(Boolean).map(n=>ro?esc(n):`<button class="pl" data-p="${esc(n)}">${esc(n)}</button>`).join(', ');
+const inMovie=(m,name)=>String(m.director||'').split(', ').includes(name)||(m.cast||[]).includes(name);
+// a person's films: Wikidata lists them by IMDb id (starting from the movie you came from, so the right
+// person is found even for common names); the movie search is a backup. Cinemeta then gives the details.
+const nameKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
+async function wikidataFilms(name,seed){
+  if(!/^tt\d+$/.test(seed||''))return [];
+  const q=`SELECT DISTINCT ?imdb ?l WHERE { ?seed wdt:P345 "${seed}" . ?seed (wdt:P161|wdt:P57) ?p . ?p rdfs:label ?l . FILTER(LANG(?l)="en") ?f (wdt:P161|wdt:P57) ?p ; wdt:P345 ?imdb . FILTER(STRSTARTS(?imdb,"tt")) }`;
+  try{const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});
+    if(!r.ok)return [];const d=await r.json(),k=nameKey(name);
+    return [...new Set(d.results.bindings.filter(b=>nameKey(b.l.value)===k).map(b=>b.imdb.value))]}catch(e){return []}
+}
+function personFilms(name,seed){
+  const k='person/'+name+'/'+(seed||'');
+  if(!metaCache[k])metaCache[k]=(async()=>{
+    const y=+thisYear(),low=name.toLowerCase();
+    const [wd,found]=await Promise.all([wikidataFilms(name,seed),Promise.all(['movie','series'].map(t=>cine(`catalog/${t}/top/search=${encodeURIComponent(name)}.json`).then(j=>(j.metas||[]).map(x=>norm(x,t))).catch(()=>[])))]);
+    const ids=new Map();
+    wd.forEach(id=>ids.set(id,null));
+    found.flat().filter(x=>x.imdb&&!/^untitled\b/i.test(x.title)&&!x.title.toLowerCase().includes(low)).forEach(x=>{if(!ids.has(x.imdb))ids.set(x.imdb,x)});
+    const has=d=>d&&(String(d.director||'').split(', ').some(n=>nameKey(n)===nameKey(name))||(d.cast||[]).some(c=>nameKey(c)===nameKey(name)));
+    const list=[...ids.entries()].slice(0,60),out=[];
+    for(let i=0;i<list.length;i+=8)await Promise.all(list.slice(i,i+8).map(async([id,x])=>{
+      let d=null;for(const t of x?[x.type]:['movie','series']){try{d=await getMeta(t,id)}catch(e){}if(d&&d.title)break}
+      if(!d||!d.title||!d.poster)return;
+      if(!wd.includes(id)&&!has(d))return;                       // a loose search match, not their film
+      if((d.genres||[]).includes('Documentary'))return;
+      if(d.year&&+d.year>y+1)return;
+      out.push(d)}));
+    return out.sort((a,b)=>(+b.year||9999)-(+a.year||9999));
+  })().catch(e=>{delete metaCache[k];return []});
+  return metaCache[k];
+}
+function vPerson(){
+  const v=$('#view'),name=page.name;
+  const mine=S.movies.filter(m=>inMovie(m,name)),seen=mine.filter(m=>timesWatched(m)),dir=mine.filter(m=>String(m.director||'').split(', ').includes(name));
+  const rated=seen.filter(m=>m.rating),avg=rated.length?(rated.reduce((a,m)=>a+m.rating,0)/rated.length).toFixed(1):'';
+  v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1>${esc(name)}</h1><span></span></div>
+    <p class="muted" style="font-size:13px;margin:-4px 0 12px">${mine.length?[plural(seen.length,'film')+' watched',dir.length?`director of ${dir.length} in your list`:'',avg?`your average ${avg}★`:''].filter(Boolean).join(' · '):'None of their films are in your list yet.'}</p>
+    ${mine.length?`<div class="sec">In your movies</div><div class="grid">${mine.map(cellHTML).join('')}</div>`:''}
+    <div class="sec">Their films</div><div class="grid" id="pf"><div class="muted" style="font-size:13px;grid-column:1/-1">Finding their films…</div></div>`;
+  $('#pb').onclick=()=>{page=page.prev||null;render()};
+  bindCells(v);
+  personFilms(name,page.seed).then(list=>{const el=$('#pf');if(!el||!page||page.name!==name)return;
+    list=list.filter(x=>!mine.some(m=>m.imdb===x.imdb));
+    if(!list.length){el.outerHTML=`<div class="muted" style="font-size:13px">${mine.length?'No other films found.':'No films found for this name.'}</div>`;return}
+    el.innerHTML=list.slice(0,60).map((m,i)=>`<button class="cell" data-xi="${i}">${postHTML(m)}<b>${esc(m.title)}</b><small>${esc(m.year||'Coming')}</small></button>`).join('');
+    $$('[data-xi]',el).forEach(b=>b.onclick=()=>movieSheet(clean(list[+b.dataset.xi])))});
+}
+
+/* ---------- share cards: a 1080×1920 picture for WhatsApp status or an Instagram story ---------- */
+const imgVia=u=>u&&/^https:\/\/images\.metahub\.space\//.test(u)?'api/img?u='+encodeURIComponent(u):u;
+function loadImg(u){return new Promise(res=>{if(!u)return res(null);const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>res(null);i.src=imgVia(u)})}
+const CARD={bg:'#120c0d',card:'#1d1415',fg:'#f6ece6',muted:'#a48f8a',accent:'#d8343f',gold:'#f2b632'};
+function wrapLines(ctx,text,maxW,maxLines){
+  const words=String(text||'').replace(/\s+/g,' ').trim().split(' '),lines=[];let line='';
+  for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){lines.push(line);line=w}else line=t}
+  if(line)lines.push(line);
+  if(lines.length>maxLines){lines.length=maxLines;let l=lines[maxLines-1];while(l&&ctx.measureText(l+'…').width>maxW)l=l.slice(0,-1);lines[maxLines-1]=l.replace(/\s+\S*$/,'')+'…'}
+  return lines;
+}
+function rrect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function cover(ctx,img,x,y,w,h){const s=Math.max(w/img.width,h/img.height),iw=img.width*s,ih=img.height*s;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih)}
+function drawPoster(ctx,img,m,x,y,w,h,r){
+  ctx.save();ctx.shadowColor='#000a';ctx.shadowBlur=50;ctx.shadowOffsetY=20;rrect(ctx,x,y,w,h,r);ctx.fillStyle=CARD.card;ctx.fill();ctx.restore();
+  ctx.save();rrect(ctx,x,y,w,h,r);ctx.clip();
+  if(img)cover(ctx,img,x,y,w,h);
+  else{const [a,b]=PAL[hash(m.title||'?')%PAL.length],g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+    ctx.fillStyle='#fff';ctx.font=`bold ${Math.round(w/8)}px Georgia,serif`;ctx.textAlign='center';wrapLines(ctx,m.title,w*.8,4).forEach((l,i)=>ctx.fillText(l,x+w/2,y+h*.4+i*w/7))}
+  ctx.restore();
+}
+function cardBase(bgImg){
+  const c=document.createElement('canvas');c.width=1080;c.height=1920;const ctx=c.getContext('2d');
+  ctx.fillStyle=CARD.bg;ctx.fillRect(0,0,1080,1920);
+  if(bgImg){ctx.save();ctx.filter='blur(36px) brightness(.55)';cover(ctx,bgImg,-80,-80,1240,1300);ctx.restore();ctx.fillStyle='#120c0d73';ctx.fillRect(0,0,1080,1300)}
+  const g=ctx.createLinearGradient(0,500,0,1300);g.addColorStop(0,CARD.bg+'00');g.addColorStop(1,CARD.bg);ctx.fillStyle=g;ctx.fillRect(0,0,1080,1920);
+  ctx.fillStyle=CARD.bg;ctx.fillRect(0,1300,1080,620);
+  return [c,ctx];
+}
+function cardFooter(ctx){
+  ctx.textAlign='center';ctx.fillStyle=CARD.accent;ctx.fillRect(470,1772,140,6);
+  ctx.fillStyle=CARD.muted;ctx.font='600 34px system-ui,sans-serif';ctx.fillText(`${profileName()} · Movie Shelf`,540,1840);
+}
+async function shareReview(m){
+  toast('Making your card…');
+  const [poster,bg]=await Promise.all([loadImg(big(m.poster)),loadImg(m.bg)]);
+  const [c,ctx]=cardBase(bg||poster);
+  drawPoster(ctx,poster,m,290,170,500,750,28);
+  ctx.textAlign='center';ctx.fillStyle=CARD.fg;ctx.font='bold 76px Georgia,serif';
+  let y=1040;wrapLines(ctx,m.title,940,2).forEach(l=>{ctx.fillText(l,540,y);y+=86});
+  ctx.fillStyle=CARD.muted;ctx.font='38px system-ui,sans-serif';
+  ctx.fillText([m.year,m.director&&m.director.split(', ')[0]].filter(Boolean).join(' · '),540,y);y+=96;
+  if(m.rating){ctx.font='84px system-ui,sans-serif';const s='★★★★★',w=ctx.measureText(s).width;let x=540-w/2;ctx.textAlign='left';
+    for(let i=0;i<5;i++){ctx.fillStyle=i<m.rating?CARD.gold:'#ffffff26';ctx.fillText('★',x,y);x+=w/5}ctx.textAlign='center';y+=40}
+  if(m.liked){ctx.fillStyle='#ff4d6d';ctx.font='600 40px system-ui,sans-serif';ctx.fillText('♥ Liked',540,y+44);y+=70}
+  if(m.review){ctx.fillStyle=CARD.fg;ctx.font='italic 46px Georgia,serif';y+=70;
+    const lines=wrapLines(ctx,`“${m.review}”`,900,Math.max(2,Math.floor((1700-y)/62)));lines.forEach(l=>{ctx.fillText(l,540,y);y+=62})}
+  ctx.fillStyle=CARD.muted;ctx.font='34px system-ui,sans-serif';
+  ctx.fillText(['Watched '+nice(m.watched),m.lang&&'in '+m.lang,timesWatched(m)>1&&`×${timesWatched(m)}`].filter(Boolean).join(' · '),540,Math.max(y+30,1720));
+  cardFooter(ctx);
+  showCard(c,`${m.title} review`);
+}
+async function shareWrap(Y){
+  toast('Making your card…');
+  const yw=watchedYear(Y),ms=[...new Map(yw.map(w=>[w.m.id,w])).values()].sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.m.liked-a.m.liked));
+  const picks=ms.slice(0,9).map(w=>w.m),imgs=await Promise.all(picks.map(m=>loadImg(m.poster)));
+  const [c,ctx]=cardBase(imgs.find(Boolean));
+  ctx.textAlign='center';ctx.fillStyle=CARD.muted;ctx.font='600 40px system-ui,sans-serif';ctx.fillText(`MY ${Y} IN MOVIES`,540,150);
+  ctx.fillStyle=CARD.fg;ctx.font='bold 220px Georgia,serif';ctx.fillText(yw.length,540,370);
+  ctx.font='44px Georgia,serif';ctx.fillStyle=CARD.fg;ctx.fillText(yw.length===1?'film watched':'films watched',540,440);
+  const n=picks.length,cols=n>=7?3:n>=2?Math.min(3,n):1,rows=Math.ceil(n/cols),gap=24,pw=cols===1?360:cols===2?320:270,ph=pw*1.5;
+  const gw=cols*pw+(cols-1)*gap;let top=510;
+  const maxH=1300-top,scale=Math.min(1,maxH/(rows*ph+(rows-1)*gap)),w2=pw*scale,h2=ph*scale,gw2=cols*w2+(cols-1)*gap;
+  picks.forEach((m,i)=>{const r=Math.floor(i/cols),cl=i%cols,inRow=Math.min(cols,n-r*cols),rowW=inRow*w2+(inRow-1)*gap;
+    drawPoster(ctx,imgs[i],m,540-rowW/2+cl*(w2+gap),top+r*(h2+gap),w2,h2,18)});
+  const rated=yw.filter(w=>w.rating),avg=rated.length?(rated.reduce((a,w)=>a+w.rating,0)/rated.length).toFixed(1)+'★':'–';
+  const g=topCounts(yw.flatMap(w=>w.m.genres),1)[0],d=topCounts(yw.map(w=>(w.m.director||'').split(',')[0].trim()),1)[0],lg=topCounts(yw.map(w=>w.lang),1)[0];
+  const tiles=[[hrs(totalMins(e=>yearOf(e.date)===Y)),'hours'],[avg,'average'],[g?g[0]:'–','top genre'],[yw.filter(w=>w.m.liked).length,'liked']];
+  let ty=1380;tiles.forEach(([v,l],i)=>{const x=135+i*270;ctx.fillStyle=CARD.fg;ctx.font=`bold ${String(v).length>7?40:58}px Georgia,serif`;ctx.fillText(v,x,ty);ctx.fillStyle=CARD.muted;ctx.font='30px system-ui,sans-serif';ctx.fillText(l,x,ty+46)});
+  ctx.font='38px system-ui,sans-serif';let ly=1540;
+  if(d){ctx.fillStyle=CARD.muted;ctx.fillText('Director of the year',540,ly);ctx.fillStyle=CARD.fg;ctx.font='bold 50px Georgia,serif';ctx.fillText(d[0],540,ly+60);ly+=130;ctx.font='38px system-ui,sans-serif'}
+  if(lg){ctx.fillStyle=CARD.muted;ctx.fillText(`Mostly watched in ${lg[0]}`,540,ly)}
+  cardFooter(ctx);
+  showCard(c,`My ${Y} in movies`);
+}
+function showCard(c,title){
+  c.toBlob(blob=>{
+    if(!blob){toast('Could not make the picture');return}
+    const url=URL.createObjectURL(blob),fname=title.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()+'.png';
+    const file=new File([blob],fname,{type:'image/png'}),canShare=navigator.canShare&&navigator.canShare({files:[file]});
+    openModal(`<h2>Share</h2><img class="cardimg" src="${url}" alt="${esc(title)}">
+      <div class="row" style="margin-top:14px">${canShare?`<button class="btn y" id="csh">Share</button>`:''}<a class="btn${canShare?'':' y'}" id="cdl" href="${url}" download="${esc(fname)}">Save picture</a></div>
+      <button class="btn" id="ccl" style="margin-top:8px">Close</button>`,()=>{
+      if($('#csh'))$('#csh').onclick=()=>navigator.share({files:[file],title}).catch(()=>{});
+      $('#ccl').onclick=()=>{URL.revokeObjectURL(url);closeModal()};
+    });
+  },'image/png');
 }
 const notesFor=m=>S.notes.filter(n=>n.mid===m.id).sort((a,b)=>b.date.localeCompare(a.date));
 
@@ -868,7 +1014,7 @@ function sWrap(el){
   const g=topCounts(ms.flatMap(m=>m.genres),1)[0],d=topCounts(ms.map(m=>(m.director||'').split(',')[0].trim()),1)[0],a=topCounts(ms.flatMap(m=>m.cast.slice(0,5)),1)[0];
   const re=topCounts(yw.map(w=>w.m.id),1)[0];
   el.innerHTML=`<div class="chips">${years.map(y=>`<button class="chip${y===Y?' on':''}" data-y="${y}">${y}</button>`).join('')}</div>
-    ${yw.length?`<div class="wraph"><b>${yw.length}</b><span>${yw.length===1?'film':'films'} watched in ${Y}</span></div>
+    ${yw.length?`<button class="btn sm y" id="shw" style="margin-bottom:12px">Share my ${Y} wrap</button><div class="wraph"><b>${yw.length}</b><span>${yw.length===1?'film':'films'} watched in ${Y}</span></div>
     <div class="tiles"><div class="tile"><b>${hrs(totalMins(e=>yearOf(e.date)===Y))}</b><span>Hours of watching</span></div><div class="tile"><b>${ms.filter(m=>m.liked).length}</b><span>Liked</span></div>
       <div class="tile"><b>${esc(g?g[0]:'–')}</b><span>Favourite genre</span></div><div class="tile"><b>${(()=>{const r=yw.filter(w=>w.rating);return r.length?(r.reduce((s,w)=>s+w.rating,0)/r.length).toFixed(1):'–'})()}</b><span>Average rating</span></div></div>
     ${wc('Top rated',top&&top.m,top?starsTxt(top.rating):'')}${wc('First of the year',yw[0].m,`<span style="text-transform:none">${nice(yw[0].date)}</span>`)}${yw.length>1?wc('Latest',yw[yw.length-1].m,`<span style="text-transform:none">${nice(yw[yw.length-1].date)}</span>`):''}
@@ -878,6 +1024,7 @@ function sWrap(el){
     <div class="sec">Everything you watched</div><div class="wgrid">${yw.map(w=>`<button data-m="${w.m.id}">${postHTML(w.m)}</button>`).join('')}</div>`
     :`<div class="empty"><div class="big">🎞️</div>Nothing watched in ${Y} yet.</div>`}`;
   $$('[data-y]',el).forEach(b=>b.onclick=()=>{wrapYear=+b.dataset.y;sWrap(el)});
+  if($('#shw'))$('#shw').onclick=()=>shareWrap(Y);
   bindCells(el);
 }
 

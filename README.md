@@ -31,6 +31,15 @@ that fails, `server.py` passes the request on (`/api/cine`). If a film is missin
 - **More like this** on a movie's page, and **Picked for you** on Home (from movies you liked or
   rated 4★ and up), come from Cinemeta: films by the same director and lead actors, then the same genre.
 
+## Actors, directors and share cards
+
+- Tap a director or actor on a movie's page to see their films. The list comes from **Wikidata**
+  (free, no key), starting from the movie you came from so the right person is found; the movie
+  search is a backup.
+- **Share as image** (under a review) and **Share my wrap** (Stats → Year wrap) draw a 1080×1920
+  picture for a WhatsApp status or Instagram story. Posters come through `server.py`
+  (`/api/img`, which only fetches from images.metahub.space) so the picture can include them.
+
 ## Deploy (free): Render + Neon
 
 1. Put this folder in a GitHub repository. `data/` and `.env*` are in `.gitignore`.

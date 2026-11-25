@@ -23,6 +23,14 @@ posters, year, director, cast, runtime, genres and the plot, for movies and TV s
 small spelling mistakes and also takes a pasted IMDb link. The browser asks Cinemeta directly; if
 that fails, `server.py` passes the request on (`/api/cine`). If a film is missing, add it by hand.
 
+## Trailers, where to watch, similar movies
+
+- **Play trailer** on a movie's page plays its YouTube trailer (Cinemeta gives the video id).
+- **Watch it** has buttons that search JustWatch (which shows the app that has it in India), Netflix,
+  Prime Video, JioHotstar and YouTube for the title.
+- **More like this** on a movie's page, and **Picked for you** on Home (from movies you liked or
+  rated 4★ and up), come from Cinemeta: films by the same director and lead actors, then the same genre.
+
 ## Deploy (free): Render + Neon
 
 1. Put this folder in a GitHub repository. `data/` and `.env*` are in `.gitignore`.

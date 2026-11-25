@@ -117,6 +117,10 @@
   .hist b{display:block;font-size:13px}.hist span{font-size:12px;color:var(--muted)}.hist p{margin:6px 0 0;font:italic 13px/1.45 Georgia,serif}
   .hist .x{color:var(--muted);font-size:12px;flex:none;align-self:flex-start}
   .lchips{display:flex;flex-wrap:wrap;gap:6px}
+  a.chip{text-decoration:none;color:var(--fg)}
+  .box .hrow{margin:0 -14px;padding:0 14px 4px}
+  .yt{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}
+  .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   /* reviews and notes */
   .rv{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left}
   .rv .c{width:58px;flex:none}.rv .ph{font-size:7px;padding:4px}.rv .ph::before{display:none}
@@ -253,7 +257,66 @@ function norm(x,type){
   const runtime=parseInt(String(x.runtime||'').replace(/[^\d]/g,''))||0;
   const yr=String(x.releaseInfo||x.year||'');
   return {imdb:x.imdb_id||x.id,type:type||x.type||'movie',title:x.name||'',year:yr.slice(0,4),years:yr,poster:x.poster||'',bg:x.background||'',
-    director:(x.director||[]).join(', '),writer:(x.writer||[]).slice(0,3).join(', '),cast:(x.cast||[]).slice(0,10),runtime,genres:x.genres||x.genre||[],plot:x.description||'',imdbRating:x.imdbRating||''};
+    director:(x.director||[]).join(', '),writer:(x.writer||[]).slice(0,3).join(', '),cast:(x.cast||[]).slice(0,10),runtime,genres:x.genres||x.genre||[],plot:x.description||'',imdbRating:x.imdbRating||'',country:x.country||'',trailer:ytId(x)};
+}
+// the first YouTube trailer Cinemeta knows about
+function ytId(x){const t=((x.trailerStreams||[])[0]||{}).ytId||((x.trailers||[])[0]||{}).source||'';return /^[\w-]{6,20}$/.test(t)?t:''}
+const clean=x=>Object.fromEntries(Object.entries(x).filter(([k])=>k[0]!=='_'));
+
+/* ---------- similar movies: same director, same lead actors, same genre, same country ---------- */
+const simCache={};
+function simScore(m,x){
+  let s=0;const g=new Set(m.genres||[]);(x.genres||[]).forEach(k=>{if(g.has(k))s+=2});
+  const dir=String(m.director||'').split(', ').filter(Boolean);if(dir.some(d=>String(x.director||'').includes(d)))s+=3;
+  const cast=new Set((m.cast||[]).slice(0,4));(x.cast||[]).forEach(c=>{if(cast.has(c))s+=1.5});
+  const ctry=c=>String(c||'').split(',').map(t=>t.trim()).filter(Boolean),mc=ctry(m.country);
+  if(mc.length&&ctry(x.country).some(c=>mc.includes(c)))s+=2;
+  return s+(parseFloat(x.imdbRating)||5)/5;
+}
+function similarTo(m){
+  const k=m.imdb||m.id;if(simCache[k])return simCache[k];
+  const t=m.type==='series'?'series':'movie',now=Date.now();
+  // searching a person's name finds their films, but those results carry no details, so they get a bonus instead
+  const dir=String(m.director||'').split(', ').filter(Boolean)[0];
+  const people=[...(dir?[[dir,5]]:[]),...(m.cast||[]).slice(0,2).map((c,i)=>[c,4-i])],names=people.map(p=>p[0]);
+  const reqs=people.map(([n,bonus])=>[`catalog/${t}/top/search=${encodeURIComponent(n)}.json`,bonus]);
+  if((m.genres||[])[0])reqs.push([`catalog/${t}/top/genre=${encodeURIComponent(m.genres[0])}.json`,0]);
+  simCache[k]=Promise.all(reqs.map(([p,bonus])=>cine(p).then(j=>(j.metas||[]).map(raw=>[raw,bonus])).catch(()=>[]))).then(lists=>{
+    const by=new Map(),y=+thisYear();
+    lists.flat().forEach(([raw,bonus])=>{
+      if(raw.released&&new Date(raw.released)>now)return;            // not out yet
+      const x=norm(raw,t);
+      if(!x.imdb||x.imdb===m.imdb||!x.poster||!x.year||+x.year>y||/^untitled\b/i.test(x.title))return;
+      if(names.some(n=>x.title.toLowerCase().includes(n.toLowerCase()))||/behind (the scenes|&|and) |making of|\bexperience$/i.test(x.title))return;   // documentaries about the person or the film
+      const old=by.get(x.imdb);
+      if(old)old._s+=bonus;else{x._s=simScore(m,x)+bonus;by.set(x.imdb,x)}});
+    return [...by.values()].sort((a,b)=>b._s-a._s).slice(0,15)}).catch(()=>{delete simCache[k];return []});
+  return simCache[k];
+}
+// suggestions for Home, from the movies you liked or rated 4★ and up
+async function picksForYou(){
+  const seeds=S.movies.filter(m=>m.imdb&&(m.liked||m.rating>=4)).sort((a,b)=>(b.liked-a.liked)||((b.rating||0)-(a.rating||0))).slice(0,4);
+  const lists=await Promise.all(seeds.map(similarTo)),score={},by={};
+  lists.forEach(l=>l.forEach(x=>{if(byImdb(x.imdb))return;score[x.imdb]=(score[x.imdb]||0)+x._s;by[x.imdb]=by[x.imdb]||x}));
+  return Object.keys(score).sort((a,b)=>score[b]-score[a]).slice(0,15).map(i=>by[i]);
+}
+// a row of posters for movies that may or may not be in your list yet
+function extRow(el,list,empty){
+  if(!el)return;
+  if(!list.length){el.innerHTML=`<div class="muted" style="font-size:13px">${empty}</div>`;return}
+  el.innerHTML=list.map((m,i)=>`<button class="cell" data-xi="${i}">${postHTML(m)}<b>${esc(m.title)}</b><small>${esc(m.year)}</small>${byImdb(m.imdb)?`<span class="badge" style="color:var(--gold)">${ic(I.check,14)}</span>`:''}</button>`).join('');
+  $$('[data-xi]',el).forEach(b=>b.onclick=()=>{const m=clean(list[+b.dataset.xi]),mine=byImdb(m.imdb);mine?openMovie(mine):movieSheet(m)});
+}
+
+/* ---------- where to watch: open each app's search (JustWatch shows which app has it in India) ---------- */
+const WHERE=[['JustWatch','https://www.justwatch.com/in/search?q='],['Netflix','https://www.netflix.com/search?q='],['Prime Video','https://www.primevideo.com/search?phrase='],['JioHotstar','https://www.hotstar.com/in/explore?search_query='],['YouTube','https://www.youtube.com/results?search_query=']];
+function whereHTML(m){
+  return WHERE.map(([n,u])=>`<a class="chip" href="${esc(u+encodeURIComponent(n==='YouTube'?`${m.title} ${m.year||''}`.trim():m.title))}" target="_blank" rel="noopener">${esc(n)}</a>`).join('');
+}
+function trailerModal(m){
+  const id=encodeURIComponent(m.trailer);
+  openModal(`<h2>${esc(m.title)}</h2><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Trailer"></iframe></div>
+    <div class="row" style="margin-top:12px"><a class="btn" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Open in YouTube</a><button class="btn" id="tc">Close</button></div>`,()=>{$('#tc').onclick=closeModal});
 }
 async function getMeta(type,id){
   const k=type+'/'+id;
@@ -484,6 +547,7 @@ function vHome(){
     ${future.length?`<div class="hrow">${future.slice(0,15).map(cellHTML).join('')}</div>`:`<button class="card" id="addf"><b>Nothing saved for later yet.</b><div class="muted" style="font-size:13px">Tap here or + to find a movie and save it to Future watch.</div></button>`}
     <div class="card goal" id="goal" style="margin-top:14px">${ring(goal?ty/goal:0)}<div><b>${goal?`${ty} of ${goal} films`:`${plural(ty,'film')} this year`}</b><span>${goal?`Your ${thisYear()} goal${ty>=goal?' — done! 🎉':''}`:'Set a yearly goal'}</span><span class="muted">${hrs(totalMins(e=>yearOf(e.date)===thisYear()))} hours watched this year</span></div></div>
     ${recent.length?`<div class="sec"><span>Recently watched</span><button id="seeall">See all</button></div><div class="hrow">${recent.map(w=>cellHTML(w.m)).join('')}</div>`:''}
+    ${S.movies.some(m=>m.imdb&&(m.liked||m.rating>=4))?`<div class="sec"><span>Picked for you</span><span>From movies you liked</span></div><div class="hrow" id="picks"><div class="muted" style="font-size:13px">Finding movies for you…</div></div>`:''}
     <div class="sec"><span>Popular right now</span></div><div class="hrow" id="pop"><div class="muted" style="font-size:13px">Loading…</div></div>
     ${ty?`<button class="card wrapc" id="wrap" style="margin-top:16px"><i>Your year in movies</i><b>${thisYear()} Wrap →</b></button>`:''}`;
   bindCells(v);
@@ -496,6 +560,7 @@ function vHome(){
   $('#goal').onclick=goalModal;
   if($('#seeall'))$('#seeall').onclick=()=>{tab='movies';mFilter='watched';render()};
   if($('#wrap'))$('#wrap').onclick=()=>{tab='stats';statView='wrap';wrapYear=+thisYear();render()};
+  if($('#picks'))picksForYou().then(l=>extRow($('#picks'),l,'Like a few more movies to get suggestions.'));
   getPopular().then(([mv])=>{const el=$('#pop');if(!el)return;
     if(!mv.length){el.innerHTML='<div class="muted" style="font-size:13px">Could not load the popular list.</div>';return}
     el.innerHTML=mv.slice(0,15).map((m,i)=>`<button class="cell" data-pi="${i}">${postHTML(m)}<b>${esc(m.title)}</b><small>${esc(m.year)}</small>${byImdb(m.imdb)?`<span class="badge" style="color:var(--gold)">${ic(I.check,14)}</span>`:''}</button>`).join('');
@@ -586,9 +651,9 @@ function listModal(l,addId){
 function vMovie(){
   const m=movie(page.id),v=$('#view');
   if(!m){page=null;return render()}
-  if(m.imdb&&!m._full&&!VIEW)getMeta(m.type||'movie',m.imdb).then(d=>{if(!d)return;   // fill in anything the search left out
-    let ch=false;['director','writer','cast','runtime','genres','plot','imdbRating','bg','years'].forEach(k=>{const e=m[k];if((e==null||e===''||e===0||(Array.isArray(e)&&!e.length))&&d[k]&&String(d[k]).length){m[k]=d[k];ch=true}});
-    if(!m.poster&&d.poster){m.poster=d.poster;ch=true}m._full=1;if(ch){save();if(page&&page.id===m.id)repaint()}}).catch(()=>{});
+  const filled=m.imdb&&(m._full||0)<2&&!VIEW?getMeta(m.type||'movie',m.imdb).then(d=>{if(!d)return;   // fill in anything the search left out
+    let ch=false;['director','writer','cast','runtime','genres','plot','imdbRating','bg','years','country','trailer'].forEach(k=>{const e=m[k];if((e==null||e===''||e===0||(Array.isArray(e)&&!e.length))&&d[k]&&String(d[k]).length){m[k]=d[k];ch=true}});
+    if(!m.poster&&d.poster){m.poster=d.poster;ch=true}m._full=2;if(ch){save();if(page&&page.id===m.id)repaint()}}).catch(()=>{}):Promise.resolve();
   const RO=VIEW, tw=timesWatched(m);
   const meta=[m.years||m.year,m.type==='series'?'TV show':'',m.runtime&&m.runtime+' min'+(m.type==='series'?' / ep':''),m.imdbRating&&'IMDb '+m.imdbRating].filter(Boolean).join(' · ');
   const st=m.status;
@@ -602,6 +667,10 @@ function vMovie(){
       <button data-st="watched" class="${st==='watched'?'on':''}">${ic(I.check)}${tw>1?'Watched ×'+tw:'Watched'}</button>
       <button id="like" class="lk${m.liked?' on':''}">${m.liked?heartFill:ic(I.heart)}${m.liked?'Liked':'Like'}</button>
     </div>`}
+    <div class="box"><h3>Watch it</h3>
+      ${m.trailer?`<button class="btn" id="trl" style="margin-bottom:12px">${ic(I.play,17)} Play trailer</button>`:''}
+      <div class="muted" style="font-size:13px;margin-bottom:8px">Where is it streaming? JustWatch shows which app has it in India, or search an app:</div>
+      <div class="lchips">${whereHTML(m)}${m.trailer?'':`<a class="chip" href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${m.title} ${m.year||''} trailer`))}" target="_blank" rel="noopener">Find the trailer</a>`}</div></div>
     ${st==='watched'||m.review||RO?`<div class="box"><h3>Your review${RO?'':st==='watched'?`<button id="again">Watched again</button>`:''}</h3>
       ${RO?(m.review?`<p class="plot" style="white-space:pre-wrap">${esc(m.review)}</p>`:'<div class="muted">No review.</div>'):`
       <div class="stars" id="rs"></div>
@@ -616,9 +685,12 @@ function vMovie(){
       ${m.added&&!RO?`<dt>Added</dt><dd>${nice(m.added)}</dd>`:''}</dl>
       ${m.imdb&&/^tt/.test(m.imdb)?`<a class="btn sm" style="margin-top:12px" href="https://www.imdb.com/title/${esc(m.imdb)}/" target="_blank" rel="noopener">Open on IMDb</a>`:''}</div>
     ${RO?'':`<div class="box"><h3>Lists<button id="nl2">＋ New list</button></h3><div class="lchips">${S.lists.length?S.lists.map(l=>`<button class="chip${l.movies.includes(m.id)?' on':''}" data-l="${l.id}">${esc(l.name)}</button>`).join(''):'<span class="muted" style="font-size:13px">Make lists like “Comfort movies” or “Watch with friends”.</span>'}</div></div>
-    <div class="box"><h3>Notes<button id="an">＋ Add note</button></h3>${notesFor(m).map(n=>`<button class="note" data-n="${n.id}" style="padding:10px 0"><p style="font-size:15px">${esc(n.text)}</p><small>${nice(n.date)}</small></button>`).join('')||'<span class="muted" style="font-size:13px">Favourite lines, scenes, who you watched it with…</span>'}</div>`}`;
+    <div class="box"><h3>Notes<button id="an">＋ Add note</button></h3>${notesFor(m).map(n=>`<button class="note" data-n="${n.id}" style="padding:10px 0"><p style="font-size:15px">${esc(n.text)}</p><small>${nice(n.date)}</small></button>`).join('')||'<span class="muted" style="font-size:13px">Favourite lines, scenes, who you watched it with…</span>'}</div>
+    ${m.imdb?`<div class="box"><h3>More like this</h3><div class="hrow" id="sim"><div class="muted" style="font-size:13px">Finding similar movies…</div></div></div>`:''}`}`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
+  if($('#trl'))$('#trl').onclick=()=>trailerModal(m);
   if(RO)return;
+  if(m.imdb)filled.then(()=>similarTo(m)).then(l=>{if(page&&page.id===m.id)extRow($('#sim'),l,'No similar movies found.')});
   $('#pm').onclick=()=>openModal(`<h2>${esc(m.title)}</h2><div class="stack"><button class="btn" id="ed">${ic(I.pen,17)} Edit details</button><button class="btn" id="lg">${ic(I.clock,17)} Log watching time</button><button class="btn r" id="rm">${ic(I.trash,17)} Remove from my movies</button></div>`,()=>{
     $('#ed').onclick=()=>editModal(m);$('#lg').onclick=()=>logTimeModal(m);
     $('#rm').onclick=()=>{if(!confirm(`Remove “${m.title}”? Its review, history and notes go too.`))return;

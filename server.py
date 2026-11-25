@@ -167,7 +167,7 @@ def lan_ip():
         return None
 
 
-MOVIE_FIELDS = ('id', 'imdb', 'type', 'title', 'year', 'poster', 'director', 'cast', 'runtime', 'genres',
+MOVIE_FIELDS = ('id', 'imdb', 'trailer', 'type', 'title', 'year', 'poster', 'director', 'cast', 'runtime', 'genres',
                 'status', 'liked', 'rating', 'review', 'watched', 'watches')
 
 

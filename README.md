@@ -1,0 +1,49 @@
+# Movie Shelf
+A movie and TV tracker, made the same way as Book Shelf: a **Future watch** list, **Watching**,
+**Watched** with star ratings and reviews (re-watches keep their own date, rating and review),
+a **Liked** list, your own lists, notes, a watch calendar with week streaks, stats (films and hours
+watched, a yearly goal, top genres, directors and actors) and a year wrap. Accounts keep your
+movies on the server, and a share link shows your movies and reviews to friends.
+
+It is one folder: `index.html` (the whole app), `assets/icons/`, `sw.js` and `manifest.webmanifest`
+(install on a phone), and `server.py`, a small Python server with no dependencies.
+
+## Run it on your computer
+
+```bash
+python3 server.py
+```
+
+Then open http://localhost:8766/index.html.
+
+## Movie search
+
+Search uses **Cinemeta**, a free movie database built on IMDb data. It needs no key and returns
+posters, year, director, cast, runtime, genres and the plot, for movies and TV shows. It copes with
+small spelling mistakes and also takes a pasted IMDb link. The browser asks Cinemeta directly; if
+that fails, `server.py` passes the request on (`/api/cine`). If a film is missing, add it by hand.
+
+## Deploy (free): Render + Neon
+
+1. Put this folder in a GitHub repository. `data/` and `.env*` are in `.gitignore`.
+2. On Render, create a **Web Service** from the repository (Docker, Free instance), or use
+   **New → Blueprint**, which reads `render.yaml`.
+3. Add the environment variables `DATABASE_URL` (a Neon connection string) and `TRUST_PROXY=1`.
+
+The tables are named `m_users`, `m_sessions`, `m_libraries` and `m_shares`, so Movie Shelf can use
+the same Neon database as Book Shelf without touching its tables.
+
+| Setting | What it does |
+|---|---|
+| `PORT` | Port to listen on. Most hosts set this for you. Default 8766. |
+| `DATABASE_URL` | A Neon Postgres connection string. Accounts then survive restarts. |
+| `DATA_DIR` | Folder for `movieshelf.db` when `DATABASE_URL` is not set. Default `./data`. |
+| `TRUST_PROXY=1` | Set when running behind the host's HTTPS proxy. |
+
+Without `DATABASE_URL`, accounts live in SQLite on the host's disk, and a free host wipes them on
+every restart. Installing on a phone and offline use need `https://`.
+
+## Notes
+
+- There is no password reset: accounts have no email step.
+- Profile → Download a backup saves everything as a JSON file; Restore brings it back.

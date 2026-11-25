@@ -1,0 +1,13 @@
+# Render blueprint: a free Docker web service. Set DATABASE_URL (a Neon connection string)
+# in the Render dashboard so accounts survive restarts; the free plan has no disk.
+services:
+  - type: web
+    name: movie-shelf
+    runtime: docker
+    plan: free
+    healthCheckPath: /index.html
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false

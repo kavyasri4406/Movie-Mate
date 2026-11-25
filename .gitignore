@@ -1,0 +1,9 @@
+# local accounts: never commit or deploy them
+data/
+__pycache__/
+*.pyc
+
+# database connection strings (secrets)
+.env
+.env.*
+.neon

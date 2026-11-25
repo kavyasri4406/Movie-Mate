@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Movie Shelf</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120c0d">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{--bg:#120c0d;--card:#1d1415;--card2:#2a1d1f;--fg:#f6ece6;--muted:#a48f8a;--line:#3a2a2c;--accent:#d8343f;--accentfg:#fff4ef;--gold:#f2b632;--nav:#2a1d1fe6}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,"Inter",system-ui,sans-serif}
+  #app{max-width:460px;height:100%;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
+  #view{flex:1;overflow-y:auto;padding:18px 18px 110px;overscroll-behavior:contain;scrollbar-width:none}
+  #view::-webkit-scrollbar,.sheet::-webkit-scrollbar,.hrow::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+  .serif{font-family:Georgia,"Times New Roman",serif}.muted{color:var(--muted)}.center{text-align:center}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+  .btn{display:block;width:100%;padding:13px;border-radius:999px;font-weight:600;text-align:center;background:var(--card2);color:var(--fg);text-decoration:none}
+  .btn.y{background:var(--accent);color:var(--accentfg)}
+  .btn.r{background:#3a1416;color:#ff6b6b}
+  .btn.sm{display:inline-block;width:auto;padding:8px 16px;font-size:13px}
+  .btn svg{width:17px;height:17px;vertical-align:-3px}
+  input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;outline:none}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:90px;font:15px/1.5 Georgia,serif}
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  .stack{display:flex;flex-direction:column;gap:10px}
+  /* tab bar: stays at the bottom of the screen, the page scrolls behind it */
+  nav{display:flex;position:absolute;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;border:1px solid #ffffff18;border-radius:999px;background:var(--nav);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:5px 6px}
+  nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted);padding:6px 0;border-radius:999px}
+  nav button .i{line-height:0}
+  nav button.on{color:var(--fg);background:var(--card)}
+  .fab{position:absolute;right:18px;bottom:calc(92px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accentfg);font-size:30px;line-height:1;box-shadow:0 8px 22px #0008;z-index:5;display:flex;align-items:center;justify-content:center}
+  .fab svg{width:26px;height:26px}
+  /* posters */
+  .post{width:100%;aspect-ratio:2/3;border-radius:8px;object-fit:cover;background:var(--card2);display:block;box-shadow:0 6px 16px #0008}
+  .ph{width:100%;aspect-ratio:2/3;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10%;text-align:center;font:700 13px/1.15 Georgia,serif;color:#fff;overflow:hidden;word-break:break-word;box-shadow:0 6px 16px #0008;text-shadow:0 1px 3px #0008}
+  .ph::before{content:"";width:30%;aspect-ratio:1;margin-bottom:10%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.6'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 9h18M7 5v4M12 5v4M17 5v4'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.8}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
+  .cell{position:relative;text-align:left;min-width:0}
+  .cell b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 12px/1.25 Georgia,serif;margin-top:6px}
+  .cell small{display:block;font-size:11px;color:var(--muted)}
+  .badge{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;background:#000a;display:flex;align-items:center;justify-content:center;color:#ff4d6d}
+  .badge svg{width:14px;height:14px}
+  .badge.l{left:5px;right:auto;width:auto;padding:0 7px;border-radius:12px;font:700 10px system-ui;color:var(--gold)}
+  .hrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px 4px}
+  .hrow .cell{flex:none;width:96px}
+  .rst{color:var(--gold);font-size:12px;letter-spacing:1px;white-space:nowrap}.rst i{color:var(--line);font-style:normal}
+  /* headings */
+  .bighead{display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px}.bighead h1{font:700 30px Georgia,serif;margin:0}
+  .sec{display:flex;justify-content:space-between;align-items:baseline;font:600 11px system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:22px 2px 10px}
+  .sec button{font:italic 13px Georgia,serif;letter-spacing:0;text-transform:none;color:var(--accent)}
+  .phead{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:10px}.phead h1{margin:0;text-align:center;font:700 17px Georgia,serif}
+  .back{width:36px;height:36px;border-radius:50%;background:var(--card2);font-size:20px;line-height:1}
+  .empty{text-align:center;color:var(--muted);padding:40px 16px}.empty .big{font-size:44px;line-height:1;margin-bottom:8px}
+  /* chips and segments */
+  .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -18px 12px;padding:0 18px}
+  .chip{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);font:600 13px Georgia,serif;white-space:nowrap}
+  .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+  .chip em{font-style:normal;opacity:.6;margin-left:4px;font-family:system-ui;font-size:11px}
+  .seg{display:flex;background:var(--card);border-radius:999px;padding:3px;margin-bottom:14px}
+  .seg button{flex:1;padding:8px 4px;font-size:13px;border-radius:999px;color:var(--muted)}
+  .seg button.on{background:var(--accent);color:var(--accentfg)}
+  .tools{display:flex;gap:8px;margin-bottom:12px}.tools input{flex:1;border-radius:999px;padding-left:16px}.tools select{width:auto;border-radius:999px;padding:8px 10px;font-size:13px}
+  /* home */
+  .hhead{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .hhead i{display:block;font:italic 13px Georgia,serif;color:var(--muted)}.hhead b{display:block;font:700 20px Georgia,serif}
+  .avatar{width:44px;height:44px;flex:none;border-radius:12px;background:linear-gradient(145deg,var(--gold),var(--accent));color:#1a0b05;font:700 20px Georgia,serif;display:flex;align-items:center;justify-content:center}
+  .avatar.big{width:68px;height:68px;font-size:32px;border-radius:16px}
+  .fchip{margin-left:auto;display:flex;align-items:center;gap:4px;font-weight:700;font-size:14px;padding:4px 11px 4px 8px;border-radius:999px;background:var(--card2)}.fchip svg{width:16px;height:16px;color:var(--gold)}
+  .card{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;color:inherit}
+  .now{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 45%,#000));color:var(--accentfg);border-radius:20px;padding:14px;margin-bottom:12px}
+  .now .c{width:70px;flex:none}.now i{font:italic 12px Georgia,serif;opacity:.85}.now b{display:block;font:700 19px/1.15 Georgia,serif;margin:2px 0 6px}.now span{display:block;font-size:12px;opacity:.85;margin-bottom:8px}
+  .now .btn{background:#0003;color:inherit;margin-right:6px}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+  .wk{aspect-ratio:2/3;border:1.5px dashed var(--line);border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px;width:100%}
+  .wk.today{border-color:var(--accent);color:var(--accent)}
+  .wk .post,.wk .ph{border-radius:0;box-shadow:none;font-size:6px;padding:2px;height:100%}.wk .ph::before{display:none}
+  .wkd{font:600 10px system-ui;color:var(--muted);margin-top:4px}.wkd.today{color:var(--accent)}
+  .goal{display:flex;gap:14px;align-items:center}.goal svg{width:72px;height:72px;flex:none}.goal b{display:block;font:700 17px Georgia,serif}.goal span{display:block;font-size:12px;color:var(--muted);margin:2px 0 8px}
+  .wrapc{background:linear-gradient(135deg,#5a1420,#14080c);color:#fbe9e0;border-color:#0000}.wrapc i{display:block;font:italic 13px Georgia,serif;opacity:.8}.wrapc b{font:700 20px Georgia,serif}
+  /* search */
+  .res{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;align-items:center;width:100%;text-align:left}
+  .res .c{width:52px;flex:none}.res .ph{font-size:7px;padding:4px}.res .ph::before{display:none}
+  .res b{display:block;font:700 15px/1.2 Georgia,serif;overflow-wrap:anywhere}
+  .res span{display:block;font-size:12px;color:var(--muted)}.res .rd{font-size:11.5px;line-height:1.35;margin-top:2px}
+  .inlib{flex:none;font-size:10px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:2px 7px;margin-left:auto}
+  .typeb{display:inline-block;font:700 9px system-ui;letter-spacing:.5px;padding:1px 5px;border-radius:4px;background:var(--card2);color:var(--muted);margin-left:4px;vertical-align:1px}
+  /* movie page */
+  .hero{position:relative;margin:-18px -18px 0;height:210px;background:var(--card) center/cover;overflow:hidden}
+  .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 30%,var(--bg))}
+  .hero .back{position:absolute;top:16px;left:16px;z-index:1;background:#0008;color:#fff}
+  .hero .more{position:absolute;top:16px;right:16px;z-index:1;width:36px;height:36px;border-radius:50%;background:#0008;color:#fff;font-size:18px}
+  .mhead{display:flex;gap:14px;align-items:flex-end;margin-top:-90px;position:relative;z-index:1}
+  .mhead .c{width:112px;flex:none}
+  .mhead b{display:block;font:700 23px/1.12 Georgia,serif}.mhead span{display:block;font-size:12.5px;color:var(--muted);margin-top:4px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}.tag{padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font:600 12px Georgia,serif}
+  .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+  .acts button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:16px;background:var(--card);border:1px solid var(--line);font:600 11.5px system-ui;color:var(--muted)}
+  .acts button svg{width:22px;height:22px}
+  .acts button.on{background:var(--accent);border-color:var(--accent);color:var(--accentfg)}
+  .acts button.lk.on{background:#ff4d6d22;border-color:#ff4d6d;color:#ff4d6d}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+  .box h3{margin:0 0 8px;font:700 16px Georgia,serif;display:flex;justify-content:space-between;align-items:center}
+  .box h3 button{font:italic 13px Georgia,serif;color:var(--accent)}
+  .stars{display:flex;gap:2px}.stars button{font-size:30px;line-height:1;color:var(--line);padding:0 2px}.stars button.on{color:var(--gold)}
+  .stars.big{justify-content:center;margin:8px 0}.stars.big button{font-size:38px}
+  .saved{font-size:11px;color:var(--muted);margin-top:6px;min-height:15px}
+  .kv{display:grid;grid-template-columns:78px 1fr;gap:6px 10px;font-size:13px}.kv dt{color:var(--muted)}.kv dd{margin:0}
+  .plot{font:14px/1.55 Georgia,serif;margin:0 0 10px}
+  .hist{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .hist b{display:block;font-size:13px}.hist span{font-size:12px;color:var(--muted)}.hist p{margin:6px 0 0;font:italic 13px/1.45 Georgia,serif}
+  .hist .x{color:var(--muted);font-size:12px;flex:none;align-self:flex-start}
+  .lchips{display:flex;flex-wrap:wrap;gap:6px}
+  /* reviews and notes */
+  .rv{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left}
+  .rv .c{width:58px;flex:none}.rv .ph{font-size:7px;padding:4px}.rv .ph::before{display:none}
+  .rv b{display:block;font:700 15px Georgia,serif}.rv small{display:block;font-size:11.5px;color:var(--muted);margin:2px 0}
+  .rv p{margin:6px 0 0;font:15px/1.5 Georgia,serif;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+  .rv .heart{color:#ff4d6d}
+  .note{padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left}
+  .note p{font:16px/1.45 Georgia,serif;margin:0 0 6px;white-space:pre-wrap}.note small{font-size:12px;color:var(--muted)}
+  /* stats */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}.tile b{font:700 26px Georgia,serif;display:block}.tile span{font-size:12px;color:var(--muted)}
+  .chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin:10px 0 4px;border-bottom:1px solid var(--line)}
+  .chart i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+  .chart i em{position:absolute;top:-16px;left:0;right:0;text-align:center;font:600 10px system-ui;color:var(--muted);font-style:normal}
+  .xl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}.xl span{flex:1;text-align:center}
+  .bars div{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}.bars span{width:96px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bars i{height:10px;border-radius:5px;background:var(--gold);display:block}.bars em{font-style:normal;color:var(--muted);font-size:12px}
+  .mnav{display:flex;justify-content:space-between;align-items:center;margin:4px 6px 10px}.mnav b{font:700 18px Georgia,serif}.mnav button{font-size:22px;padding:2px 12px;color:var(--muted)}
+  .dow,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .dow{font-size:9px;color:var(--muted);text-align:center;margin-bottom:6px}
+  .cal>*{aspect-ratio:2/3;border-radius:4px;overflow:hidden;position:relative;font-size:10px;color:var(--muted);background:var(--card);padding:0}
+  .cal .post,.cal .ph{width:100%;height:100%;border-radius:0;box-shadow:none;aspect-ratio:auto;font-size:6px;padding:2px}.cal .ph::before{display:none}
+  .cal .dn{position:absolute;top:2px;left:4px;font-size:9px;z-index:1;text-shadow:0 0 3px #000}
+  .cal .n2{position:absolute;bottom:2px;right:3px;background:var(--accent);color:var(--accentfg);border-radius:6px;font:700 9px system-ui;padding:0 4px;z-index:1}
+  .cal .td{outline:2px solid var(--accent);outline-offset:-2px}
+  .streak{display:flex;gap:12px;align-items:center}.streak svg{width:48px;height:48px;flex:none;color:var(--gold)}.streak b{display:block;font:700 17px Georgia,serif}.streak span{font-size:12px;color:var(--muted)}
+  .wraph{text-align:center;margin:8px 0 14px}.wraph b{display:block;font:800 72px/1 Georgia,serif;background:linear-gradient(var(--gold),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}.wraph span{font:italic 16px Georgia,serif;color:var(--muted)}
+  .wcard{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;width:100%;text-align:left}
+  .wcard .c{width:46px;flex:none}.wcard .ph{font-size:6px;padding:3px}.wcard .ph::before{display:none}
+  .wcard span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}.wcard b{display:block;font:700 16px Georgia,serif;color:var(--fg);text-transform:none;letter-spacing:0}
+  .wgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}.wgrid .ph{font-size:6px;padding:2px}.wgrid .ph::before{display:none}
+  /* profile */
+  .pstats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin:0 0 14px}.pstats b{display:block;font:700 22px Georgia,serif}.pstats span{font-size:11px;color:var(--muted)}
+  .plist{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:12px}
+  .plist button,.plist a{display:flex;align-items:center;gap:12px;width:100%;padding:14px;text-align:left;font-size:15px;color:inherit;text-decoration:none}
+  .plist>*+*{border-top:1px solid var(--line)}.plist svg{width:20px;height:20px;opacity:.8;flex:none}.plist em{margin-left:auto;font-style:normal;color:var(--muted);font-size:13px}
+  .plist .danger{color:#ff6b6b}
+  .thcard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:10px;background:var(--card)}
+  .thcard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .thsw{width:56px;height:42px;border-radius:10px;flex:none;display:flex;align-items:center;gap:6px;padding:0 9px;border:1px solid #0003}.thsw i{display:block;border-radius:3px}
+  .thcard b{display:block;font:700 16px Georgia,serif}.thcard span:last-child{font-size:12px;color:var(--muted)}
+  .linkbox{display:flex;gap:8px;align-items:center;margin-top:8px}.linkbox input{flex:1;font-size:12px;padding:9px 10px}
+  /* sheets */
+  #modal{position:absolute;inset:0;background:#000a;display:none;align-items:flex-end;z-index:20}
+  #modal.show{display:flex}
+  .sheet{background:var(--card);width:100%;max-height:92%;overflow-y:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));scrollbar-width:none}
+  .sheet h2{margin:0 0 6px;font:700 19px Georgia,serif}
+  .sheet input,.sheet textarea,.sheet select{background:var(--bg)}
+  .msheet{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}.msheet .c{width:100px;flex:none}
+  .msheet b{display:block;font:700 19px/1.15 Georgia,serif}.msheet span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+  .toggle{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:600;font-size:14px}.toggle.on{color:#ff4d6d;border-color:#ff4d6d}.toggle svg{width:18px;height:18px}
+  .toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:13px;z-index:30;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+  #gate{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;justify-content:center;padding:28px;background:radial-gradient(circle at 50% 18%,color-mix(in srgb,var(--accent) 35%,#000),#000 75%);overflow-y:auto;color:#f6ece6}
+  #gate.show{display:flex}
+  #gate h2{font:700 30px Georgia,serif;margin:10px 0 4px;text-align:center}
+  #gate .logo{width:76px;height:76px;margin:0 auto;border-radius:20px;display:block}
+  #gate .err{color:#ff8a8a;font-size:13px;min-height:18px;margin:10px 0 4px;text-align:center}
+  #gate .skip{margin-top:18px;text-align:center;font-size:13px;color:#cbb;text-decoration:underline}
+  #gate input{background:#0008;color:#fff;border-color:#fff3}#gate label{color:#cbb}
+  .sync{font-size:12px;color:var(--muted)}
+  @supports(height:100dvh){html,body,#app{height:100dvh}}
+  /* on a phone, pin the app to the screen: only the inner page scrolls, so the tab bar never moves */
+  @media (max-width:599px){
+    html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+    #app{position:fixed;top:0;left:0;right:0;bottom:auto;height:var(--app-h,100%);max-width:none}
+  }
+  /* on a computer, show the app at phone size in a phone-shaped frame */
+  @media (min-width:600px){
+    html,body{height:100%;height:100dvh;overflow:hidden}
+    body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--accent) 22%,#0b0908),#050403 70%)}
+    #app{flex:none;width:390px;max-width:390px;height:min(844px,calc(100% - 32px));border-radius:42px;border:10px solid #141110;box-shadow:0 0 0 1px #ffffff1a,0 30px 80px #000c}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view"></div>
+  <nav id="nav"></nav>
+  <div id="fabw"></div>
+  <input type="file" id="pick" accept="application/json,.json" hidden>
+  <div id="modal"></div>
+  <div id="gate"></div>
+</div>
+<script>
+/* ---------- state ---------- */
+const KEY='movieshelf-v1', AKEY='movieshelf-auth', GKEY='movieshelf-guest', LKEY='movieshelf-lastuser';
+const SHARE_ID=new URLSearchParams(location.search).get('u'), VIEW=!!SHARE_ID;   // a shared page opens read-only
+const EMPTY=()=>({movies:[],log:[],notes:[],lists:[],goal:0,theme:'cinema',name:''});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=S||EMPTY();
+let tab='home', page=null, mFilter='watchlist', mSort='added', mQuery='', revView='reviews', statView='overview', calM=new Date(), wrapYear=new Date().getFullYear();
+const $=s=>document.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const dkey=d=>{d=new Date(d);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const today=()=>dkey(new Date());
+const nice=k=>k?new Date(k+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+const movie=id=>S.movies.find(m=>m.id===id);
+const hash=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+const PAL=[['#8e2430','#3a0d14'],['#1f4e79','#0b1d33'],['#4a6b2f','#18240f'],['#7a4f9a','#2a1638'],['#a8642a','#3a1f0b'],['#2a7a74','#0b2b29'],['#5b5b66','#1c1c22']];
+const toast=m=>{$$('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;$('#app').appendChild(t);setTimeout(()=>t.remove(),2200)};
+const save=()=>{if(VIEW)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!auth)toast('Browser storage is full, so that change was not saved')}queuePush()};
+const STATUS={watchlist:'Future watch',watching:'Watching',watched:'Watched'};
+const hrs=mins=>{const h=mins/60;return h>=10?Math.round(h):Math.round(h*10)/10};
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+
+/* ---------- icons ---------- */
+const ic=(d,w=22)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const I={home:'M4 11l8-7 8 7v9h-5v-6h-6v6H4z',film:'M4 5h16v14H4zM4 9h16M4 15h16M8 5v4M8 15v4M16 5v4M16 15v4',pen:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',bars:'M5 20V10M12 20V4M19 20v-7',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
+  plus:'M12 5v14M5 12h14',heart:'M12 20s-7-4.4-9-8.6C1.6 8.3 3.6 5 7 5c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.4 0 5.4 3.3 4 6.4C19 15.6 12 20 12 20z',clock:'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  play:'M7 5v14l11-7z',check:'M5 12l5 5 9-11',bookmark:'M6 4h12v17l-6-4-6 4z',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',share:'M12 3v12M7 8l5-5 5 5M5 14v6h14v-6',
+  palette:'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.5-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.5h.01',out:'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',down:'M12 4v12M7 11l5 5 5-5M5 20h14',up:'M12 20V8M7 13l5-5 5 5M5 4h14',
+  flame:'M12 21c-4 0-7-3-7-7 0-3 2-5 3-7 1 2 2 3 3 3 0-3 1-6 3-8 1 3 5 6 5 12 0 4-3 7-7 7z',dice:'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01',trash:'M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',note:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5'};
+const heartFill=`<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="${I.heart}"/></svg>`;
+
+/* ---------- posters ---------- */
+const big=u=>String(u||'').replace('/poster/small/','/poster/medium/');
+function phHTML(t){const [a,b]=PAL[hash(t||'?')%PAL.length];return `<div class="ph" style="background:linear-gradient(160deg,${a},${b})">${esc(t||'?')}</div>`}
+function postHTML(m,large){
+  if(m&&m.poster)return `<img class="post" src="${esc(large?big(m.poster):m.poster)}" alt="" loading="lazy" data-t="${esc(m.title)}" onerror="this.outerHTML=phHTML(this.dataset.t)">`;
+  return phHTML(m&&m.title);
+}
+const starsTxt=r=>r?`<span class="rst">${'★'.repeat(r)}<i>${'★'.repeat(5-r)}</i></span>`:'';
+
+/* ---------- movie data: Cinemeta (free, no key). The browser asks it directly; the server relays it if that fails ---------- */
+const CINE='https://v3-cinemeta.strem.io/', metaCache={};
+async function cine(path){
+  try{const r=await fetch(CINE+path);if(r.ok)return await r.json()}catch(e){}
+  const r=await fetch('api/cine?p='+encodeURIComponent(path));if(!r.ok)throw new Error('The movie database did not answer');
+  return r.json();
+}
+function norm(x,type){
+  const runtime=parseInt(String(x.runtime||'').replace(/[^\d]/g,''))||0;
+  const yr=String(x.releaseInfo||x.year||'');
+  return {imdb:x.imdb_id||x.id,type:type||x.type||'movie',title:x.name||'',year:yr.slice(0,4),years:yr,poster:x.poster||'',bg:x.background||'',
+    director:(x.director||[]).join(', '),writer:(x.writer||[]).slice(0,3).join(', '),cast:(x.cast||[]).slice(0,10),runtime,genres:x.genres||x.genre||[],plot:x.description||'',imdbRating:x.imdbRating||''};
+}
+async function getMeta(type,id){
+  const k=type+'/'+id;
+  if(!metaCache[k])metaCache[k]=cine(`meta/${type}/${encodeURIComponent(id)}.json`).then(j=>j.meta?norm(j.meta,type):null).catch(e=>{delete metaCache[k];throw e});
+  return metaCache[k];
+}
+const normT=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();
+async function searchAll(q,kind){
+  q=q.trim();if(!q)return [];
+  const imdb=(q.match(/tt\d{5,10}/)||[])[0];          // a pasted IMDb link or id
+  if(imdb){const out=[];for(const t of kind==='series'?['series']:kind==='movie'?['movie']:['movie','series']){try{const m=await getMeta(t,imdb);if(m&&m.title)out.push(m)}catch(e){}}return out}
+  const types=kind==='all'?['movie','series']:[kind];
+  const run=async query=>(await Promise.all(types.map(t=>cine(`catalog/${t}/top/search=${encodeURIComponent(query)}.json`).then(j=>(j.metas||[]).map((x,i)=>Object.assign(norm(x,t),{_i:i}))).catch(()=>[])))).flat();
+  let res=await run(q);
+  if(!res.length&&/^the /i.test(q))res=await run(q.slice(4));
+  if(!res.length&&q.split(/\s+/).length>2)res=await run(q.split(/\s+/).slice(0,2).join(' '));   // too specific: try the first words
+  const nq=normT(q),yq=(q.match(/\b(19|20)\d\d\b/)||[])[0];
+  const score=m=>{const t=normT(m.title);return (t===nq?100:t.startsWith(nq)?40:t.includes(nq)?20:0)+(yq&&m.year===yq?60:0)-m._i*2};
+  const seen=new Set();
+  return res.sort((a,b)=>score(b)-score(a)).filter(m=>m.imdb&&!seen.has(m.imdb)&&seen.add(m.imdb)).slice(0,30);
+}
+let popular=null;
+async function getPopular(){
+  if(!popular)popular=Promise.all(['movie','series'].map(t=>cine(`catalog/${t}/top.json`).then(j=>(j.metas||[]).slice(0,20).map(x=>norm(x,t))).catch(()=>[]))).catch(()=>[[],[]]);
+  return popular;
+}
+
+/* ---------- data helpers ---------- */
+const byImdb=id=>id&&S.movies.find(m=>m.imdb===id);
+// every finished watch, rewatches included: [{m,date,rating,review,mins}]
+const allWatches=()=>S.movies.flatMap(m=>(m.watches||[]).map(w=>({m,...w})).concat(m.status==='watched'&&m.watched?[{m,date:m.watched,rating:m.rating,review:m.review,cur:true}]:[]));
+const timesWatched=m=>(m.watches||[]).length+(m.status==='watched'?1:0);
+const logMins=e=>e.mins||((movie(e.mid)||{}).runtime)||0;
+const totalMins=(f=()=>true)=>S.log.filter(f).reduce((a,e)=>a+logMins(e),0);
+const yearOf=k=>String(k||'').slice(0,4);
+const thisYear=()=>String(new Date().getFullYear());
+function addLog(m,date,mins,kind){const e={id:uid(),mid:m.id,date:date||today(),mins:mins||m.runtime||0,kind};S.log.push(e);return e.id}
+function dropLog(lid){S.log=S.log.filter(e=>e.id!==lid)}
+function dayStreak(){
+  const days=new Set(S.log.map(e=>e.date));let n=0;const d=new Date();
+  if(!days.has(dkey(d)))d.setDate(d.getDate()-1);
+  while(days.has(dkey(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+const weekOf=k=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return dkey(d)};
+function weekStreak(){
+  const wk=new Set(S.log.map(e=>weekOf(e.date)));let n=0;const d=new Date(weekOf(today())+'T12:00');
+  if(!wk.has(dkey(d)))d.setDate(d.getDate()-7);
+  while(wk.has(dkey(d))){n++;d.setDate(d.getDate()-7)}
+  return n;
+}
+function bestWeekStreak(){
+  const wk=[...new Set(S.log.map(e=>weekOf(e.date)))].sort();let best=0,run=0,prev=null;
+  wk.forEach(w=>{run=prev&&(new Date(w)-new Date(prev))/864e5===7?run+1:1;best=Math.max(best,run);prev=w});return best;
+}
+const watchedYear=y=>allWatches().filter(w=>yearOf(w.date)===String(y));
+function newMovie(meta,status){
+  const m=Object.assign({id:uid(),added:today(),status:status||'watchlist',liked:false,rating:0,review:'',watches:[]},meta);
+  delete m._i;S.movies.unshift(m);return m;
+}
+function ensure(){
+  S=Object.assign(EMPTY(),S||{});
+  S.movies.forEach(m=>{m.watches=m.watches||[];m.cast=m.cast||[];m.genres=m.genres||[]});
+  S.lists=S.lists||[];applyAppTheme();
+}
+
+/* ---------- modal ---------- */
+function openModal(html,mount){const m=$('#modal');m.innerHTML=`<div class="sheet">${html}</div>`;m.classList.add('show');m.firstChild.scrollTop=0;mount&&mount(m)}
+function closeModal(){const m=$('#modal');m.classList.remove('show');m.innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+function bindStars(el,get,set){
+  const paint=()=>$$('button',el).forEach((b,i)=>b.classList.toggle('on',i<get()));
+  el.innerHTML=[1,2,3,4,5].map(i=>`<button aria-label="${i} star${i>1?'s':''}">★</button>`).join('');
+  $$('button',el).forEach((b,i)=>b.onclick=()=>{set(get()===i+1?0:i+1);paint()});paint();
+}
+
+/* ---------- tabs ---------- */
+const TABS=[['home',I.home,'Home'],['movies',I.film,'Movies'],['reviews',I.pen,'Reviews'],['stats',I.bars,'Stats'],['profile',I.user,'Profile']];
+function renderNav(){
+  $('#nav').innerHTML=TABS.map(([k,d,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><span class="i">${ic(d)}</span>${l}</button>`).join('');
+  $$('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;page=null;render()});
+}
+function render(){
+  renderNav();$('#view').scrollTop=0;
+  $('#fabw').innerHTML=!page&&['home','movies'].includes(tab)?`<button class="fab" id="fab" aria-label="Add a movie">${ic(I.plus)}</button>`:'';
+  if($('#fab'))$('#fab').onclick=()=>addMovie();
+  if(page)return page.type==='movie'?vMovie():page.type==='theme'?vTheme():null;
+  ({home:vHome,movies:vMovies,reviews:vReviews,stats:vStats,profile:vProfile})[tab]();
+}
+function openMovie(m){closeModal();page={type:'movie',id:m.id,prev:page};render()}
+function repaint(){const v=$('#view'),y=v.scrollTop;render();v.scrollTop=y}
+
+/* ---------- add a movie: search ---------- */
+let sKind='all';
+function addMovie(q=''){
+  openModal(`<h2>Add a movie or show</h2>
+    <input id="sq" placeholder="Title, or an IMDb link" autocomplete="off" autocapitalize="none" enterkeyhint="search" value="${esc(q)}">
+    <div class="seg" style="margin:10px 0 4px">${[['all','All'],['movie','Movies'],['series','TV shows']].map(([k,l])=>`<button data-k="${k}" class="${sKind===k?'on':''}">${l}</button>`).join('')}</div>
+    <div id="sres"></div>
+    <button class="btn" id="manual" style="margin-top:14px">Can’t find it? Add it by hand</button>`,()=>{
+    const go=()=>runSearch($('#sq').value);let t;
+    $('#sq').oninput=()=>{clearTimeout(t);t=setTimeout(go,350)};
+    $('#sq').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(t);go();$('#sq').blur()}};
+    $$('.seg button',$('#modal')).forEach(b=>b.onclick=()=>{sKind=b.dataset.k;$$('.seg button',$('#modal')).forEach(x=>x.classList.toggle('on',x===b));go()});
+    $('#manual').onclick=()=>editModal(null,$('#sq').value);
+    if(q)go();else{$('#sq').focus();showPopularIn($('#sres'))}
+  });
+}
+async function showPopularIn(el){
+  el.innerHTML='<div class="sec">Popular right now</div><div class="muted" style="font-size:13px">Loading…</div>';
+  const [mv,tv]=await getPopular();if(!el.isConnected)return;
+  const list=[...mv.slice(0,8),...tv.slice(0,4)];
+  el.innerHTML='<div class="sec">Popular right now</div>'+(list.length?resRows(list):'<div class="muted">Could not load the popular list. Type a title above.</div>');
+  bindRes(el,list);
+}
+let searchSeq=0;
+async function runSearch(q){
+  const el=$('#sres');if(!el)return;
+  if(!q.trim())return showPopularIn(el);
+  const seq=++searchSeq;el.innerHTML='<div class="muted" style="padding:14px 0;font-size:13px">Searching…</div>';
+  let list;try{list=await searchAll(q,sKind)}catch(e){list=null}
+  if(seq!==searchSeq||!el.isConnected)return;
+  if(!list){el.innerHTML='<div class="empty">Could not reach the movie database. Check your internet and try again.</div>';return}
+  if(!list.length){el.innerHTML=`<div class="empty"><div class="big">🎬</div>Nothing found for “${esc(q)}”.<br>Check the spelling, try fewer words, or add it by hand below.</div>`;return}
+  el.innerHTML=resRows(list);bindRes(el,list);
+}
+const typeB=m=>m.type==='series'?'<span class="typeb">TV</span>':'';
+function resRows(list){
+  return list.map((m,i)=>{const mine=byImdb(m.imdb);return `<button class="res" data-i="${i}"><span class="c">${postHTML(m)}</span><span style="min-width:0;flex:1"><b>${esc(m.title)}${typeB(m)}</b><span>${esc(m.years||m.year||'')}</span><span class="rd" data-rd="${i}"></span></span>${mine?`<span class="inlib">${mine.status==='watched'?'Watched':mine.status==='watching'?'Watching':'Saved'}</span>`:''}</button>`}).join('');
+}
+function bindRes(el,list){
+  $$('[data-i]',el).forEach(b=>b.onclick=()=>{const m=list[+b.dataset.i],mine=byImdb(m.imdb);mine?openMovie(mine):movieSheet(m)});
+  // fill in director, runtime, genres and cast for the first results
+  list.slice(0,12).forEach((m,i)=>getMeta(m.type,m.imdb).then(d=>{if(!d)return;Object.assign(m,d,{poster:m.poster||d.poster});const r=el.querySelector(`[data-rd="${i}"]`);
+    if(r)r.innerHTML=esc([d.director&&('Dir. '+d.director.split(',')[0]),d.runtime&&(d.runtime+' min'),d.genres.slice(0,2).join(', ')].filter(Boolean).join(' · '))+(d.cast.length?`<br>${esc(d.cast.slice(0,3).join(', '))}`:'')}).catch(()=>{}));
+}
+async function movieSheet(m){
+  try{const d=await getMeta(m.type,m.imdb);if(d)m=Object.assign({},m,d,{poster:d.poster||m.poster})}catch(e){}
+  let liked=false;
+  openModal(`<div class="msheet"><span class="c">${postHTML(m,true)}</span><div style="min-width:0"><b>${esc(m.title)}${typeB(m)}</b>
+      <span>${esc([m.years||m.year,m.runtime&&m.runtime+' min'+(m.type==='series'?' per episode':''),m.imdbRating&&('IMDb '+m.imdbRating)].filter(Boolean).join(' · '))}</span>
+      ${m.director?`<span>Directed by ${esc(m.director)}</span>`:''}${m.cast.length?`<span>With ${esc(m.cast.slice(0,4).join(', '))}</span>`:''}
+      ${m.genres.length?`<div class="tags" style="margin-top:8px">${m.genres.slice(0,4).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>`:''}</div></div>
+    ${m.plot?`<p class="plot">${esc(m.plot)}</p>`:''}
+    <div class="stack">
+      <button class="btn y" data-s="watchlist">${ic(I.bookmark,17)} Add to Future watch</button>
+      <div class="row"><button class="btn" data-s="watching">${ic(I.play,17)} Watching</button><button class="btn" data-s="watched">${ic(I.check,17)} Watched</button></div>
+      <button class="toggle" id="lk" style="justify-content:center">${ic(I.heart,18)} Like</button>
+    </div>`,()=>{
+    $('#lk').onclick=()=>{liked=!liked;$('#lk').classList.toggle('on',liked);$('#lk').innerHTML=(liked?heartFill:ic(I.heart,18))+(liked?' Liked':' Like')};
+    $$('[data-s]',$('#modal')).forEach(b=>b.onclick=()=>{
+      const st=b.dataset.s,x=byImdb(m.imdb)||newMovie(m,st==='watched'?'watchlist':st);x.liked=liked;
+      if(st==='watched')return watchedModal(x);
+      x.status=st;if(st==='watching')x.started=today();save();closeModal();
+      toast(st==='watchlist'?'Added to Future watch':'Added to Watching');render();
+    });
+  });
+}
+// add or edit a movie by hand
+function editModal(m,title=''){
+  const x=m||{title,year:'',director:'',runtime:'',genres:[],poster:'',type:'movie'};
+  openModal(`<h2>${m?'Edit details':'Add by hand'}</h2>
+    <label>Title</label><input id="et" value="${esc(x.title)}">
+    <div class="row"><div><label>Year</label><input id="ey" inputmode="numeric" value="${esc(x.year)}"></div><div><label>Minutes long</label><input id="er" inputmode="numeric" value="${esc(x.runtime||'')}"></div></div>
+    <label>Director</label><input id="ed" value="${esc(x.director)}">
+    <label>Cast (commas between names)</label><input id="ec" value="${esc((x.cast||[]).join(', '))}">
+    <label>Genres (commas between them)</label><input id="eg" value="${esc((x.genres||[]).join(', '))}">
+    <label>Poster picture link (optional)</label><input id="ep" value="${esc(x.poster)}" placeholder="https://…">
+    <label>Type</label><select id="ek"><option value="movie">Movie</option><option value="series" ${x.type==='series'?'selected':''}>TV show</option></select>
+    <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">${m?'Save':'Add to Future watch'}</button></div>`,()=>{
+    $('#c').onclick=closeModal;
+    $('#s').onclick=()=>{const t=$('#et').value.trim();if(!t)return toast('Type a title');
+      const split=s=>s.split(',').map(v=>v.trim()).filter(Boolean);
+      const d={title:t,year:$('#ey').value.trim().slice(0,4),years:$('#ey').value.trim(),runtime:parseInt($('#er').value)||0,director:$('#ed').value.trim(),cast:split($('#ec').value),genres:split($('#eg').value),poster:/^https?:\/\//.test($('#ep').value.trim())?$('#ep').value.trim():'',type:$('#ek').value};
+      if(m){Object.assign(m,d);save();closeModal();repaint();return}
+      const n=newMovie(d,'watchlist');save();openMovie(n);toast('Added to Future watch')};
+  });
+}
+
+/* ---------- watched: date, stars, like, review. On a movie already watched it is a rewatch; the old one goes to the history ---------- */
+function watchedModal(m,again){
+  const re=again||m.status==='watched';let r=re?0:m.rating||0,liked=!!m.liked;
+  openModal(`<h2>${re?'Watched again':'Watched'}: ${esc(m.title)}</h2>
+    <label>When did you watch it?</label><input type="date" id="wd" value="${today()}" max="${today()}">
+    <label>Your rating</label><div class="stars big" id="ws"></div>
+    <button class="toggle${liked?' on':''}" id="wl">${liked?heartFill:ic(I.heart,18)} ${liked?'Liked':'Like'}</button>
+    <label>Review (optional)</label><textarea id="wr" placeholder="What did you think?"></textarea>
+    ${m.type==='series'?`<label>Time spent watching (minutes, optional)</label><input id="wm" inputmode="numeric" placeholder="${m.runtime?'e.g. '+m.runtime*8:'e.g. 400'}">`:''}
+    <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
+    bindStars($('#ws'),()=>r,v=>r=v);
+    $('#wl').onclick=()=>{liked=!liked;$('#wl').classList.toggle('on',liked);$('#wl').innerHTML=(liked?heartFill:ic(I.heart,18))+(liked?' Liked':' Like')};
+    $('#c').onclick=closeModal;
+    $('#s').onclick=()=>{
+      const date=$('#wd').value||today(),mins=$('#wm')?parseInt($('#wm').value)||0:0;
+      if(m.status==='watched'&&m.watched)m.watches.push({date:m.watched,rating:m.rating||0,review:m.review||'',lid:m.lid});
+      m.status='watched';m.watched=date;m.rating=r;m.liked=liked;m.review=$('#wr').value.trim();
+      m.lid=addLog(m,date,m.type==='series'?mins:m.runtime,'watch');
+      save();closeModal();toast(re?'Rewatch saved':'Marked as watched');
+      if(page&&page.type==='movie'&&page.id===m.id)repaint();else openMovie(m);
+    };
+  });
+}
+function logTimeModal(m){
+  openModal(`<h2>Log watching</h2><p class="muted" style="margin:0 0 4px;font-size:13px">${esc(m.title)}</p>
+    <label>Day</label><input type="date" id="ld" value="${today()}" max="${today()}">
+    <label>Minutes watched</label><input id="lm" inputmode="numeric" value="${m.runtime||45}">
+    <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
+    $('#c').onclick=closeModal;
+    $('#s').onclick=()=>{addLog(m,$('#ld').value||today(),parseInt($('#lm').value)||0,'session');save();closeModal();toast('Logged');repaint()};
+  });
+}
+
+/* ---------- home ---------- */
+function vHome(){
+  const v=$('#view'),name=profileName(),h=new Date().getHours();
+  const watching=S.movies.filter(m=>m.status==='watching'),future=S.movies.filter(m=>m.status==='watchlist');
+  const wk=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7+i);return dkey(d)});
+  const ty=watchedYear(thisYear()).length,goal=S.goal||0,ws=weekStreak();
+  const seenR=new Set(),recent=allWatches().sort((a,b)=>b.date.localeCompare(a.date)).filter(w=>!seenR.has(w.m.id)&&seenR.add(w.m.id)).slice(0,10);
+  v.innerHTML=`<div class="hhead"><div class="avatar">${esc(name[0].toUpperCase())}</div><div><i>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}</i><b>${esc(name)}</b></div>
+      <span class="fchip" title="Weeks in a row with a movie">${ic(I.flame,16)}${ws}w</span></div>
+    ${watching.map(m=>`<div class="now"><button class="c" data-open="${m.id}">${postHTML(m)}</button><div style="min-width:0"><i>Watching now</i><b>${esc(m.title)}</b><span>${esc([m.year,m.type==='series'?'TV show':m.runtime&&m.runtime+' min'].filter(Boolean).join(' · '))}</span>
+      <button class="btn sm" data-log="${m.id}">${ic(I.clock,15)} Log time</button><button class="btn sm" data-done="${m.id}">${ic(I.check,15)} Finished</button></div></div>`).join('')}
+    <div class="card"><div class="sec" style="margin:0 0 10px"><span>This week</span><span>${plural(S.log.filter(e=>wk.includes(e.date)).length,'watch')}</span></div>
+      <div class="week">${wk.map(k=>{const e=S.log.filter(x=>x.date===k).slice(-1)[0],m=e&&movie(e.mid),t=k===today();
+        return `<div><button class="wk${t?' today':''}" data-day="${k}">${m?postHTML(m):t?'+':''}</button><div class="wkd${t?' today':''}">${'MTWTFSS'[(new Date(k+'T12:00').getDay()+6)%7]}</div></div>`}).join('')}</div></div>
+    <div class="sec"><span>Future watch · ${future.length}</span>${future.length>1?`<button id="pick">${ic(I.dice,14)} Pick for me</button>`:''}</div>
+    ${future.length?`<div class="hrow">${future.slice(0,15).map(cellHTML).join('')}</div>`:`<button class="card" id="addf"><b>Nothing saved for later yet.</b><div class="muted" style="font-size:13px">Tap here or + to find a movie and save it to Future watch.</div></button>`}
+    <div class="card goal" id="goal" style="margin-top:14px">${ring(goal?ty/goal:0)}<div><b>${goal?`${ty} of ${goal} films`:`${plural(ty,'film')} this year`}</b><span>${goal?`Your ${thisYear()} goal${ty>=goal?' — done! 🎉':''}`:'Set a yearly goal'}</span><span class="muted">${hrs(totalMins(e=>yearOf(e.date)===thisYear()))} hours watched this year</span></div></div>
+    ${recent.length?`<div class="sec"><span>Recently watched</span><button id="seeall">See all</button></div><div class="hrow">${recent.map(w=>cellHTML(w.m)).join('')}</div>`:''}
+    <div class="sec"><span>Popular right now</span></div><div class="hrow" id="pop"><div class="muted" style="font-size:13px">Loading…</div></div>
+    ${ty?`<button class="card wrapc" id="wrap" style="margin-top:16px"><i>Your year in movies</i><b>${thisYear()} Wrap →</b></button>`:''}`;
+  bindCells(v);
+  $$('[data-open]',v).forEach(b=>b.onclick=()=>openMovie(movie(b.dataset.open)));
+  $$('[data-log]',v).forEach(b=>b.onclick=()=>logTimeModal(movie(b.dataset.log)));
+  $$('[data-done]',v).forEach(b=>b.onclick=()=>watchedModal(movie(b.dataset.done)));
+  $$('[data-day]',v).forEach(b=>b.onclick=()=>dayModal(b.dataset.day));
+  if($('#addf'))$('#addf').onclick=()=>addMovie();
+  if($('#pick'))$('#pick').onclick=()=>pickForMe();
+  $('#goal').onclick=goalModal;
+  if($('#seeall'))$('#seeall').onclick=()=>{tab='movies';mFilter='watched';render()};
+  if($('#wrap'))$('#wrap').onclick=()=>{tab='stats';statView='wrap';wrapYear=+thisYear();render()};
+  getPopular().then(([mv])=>{const el=$('#pop');if(!el)return;
+    if(!mv.length){el.innerHTML='<div class="muted" style="font-size:13px">Could not load the popular list.</div>';return}
+    el.innerHTML=mv.slice(0,15).map((m,i)=>`<button class="cell" data-pi="${i}">${postHTML(m)}<b>${esc(m.title)}</b><small>${esc(m.year)}</small>${byImdb(m.imdb)?`<span class="badge" style="color:var(--gold)">${ic(I.check,14)}</span>`:''}</button>`).join('');
+    $$('[data-pi]',el).forEach(b=>b.onclick=()=>{const m=mv[+b.dataset.pi],mine=byImdb(m.imdb);mine?openMovie(mine):movieSheet(m)})});
+}
+function ring(p){p=Math.max(0,Math.min(1,p));const c=2*Math.PI*30;
+  return `<svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="var(--card2)" stroke-width="8"/><circle cx="36" cy="36" r="30" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 36 36)"/><text x="36" y="41" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">${Math.round(p*100)}%</text></svg>`}
+function cellHTML(m){
+  return `<button class="cell" data-m="${m.id}">${postHTML(m)}${m.liked?`<span class="badge">${heartFill.replace('22','14').replace('22','14')}</span>`:''}${timesWatched(m)>1?`<span class="badge l">×${timesWatched(m)}</span>`:''}<b>${esc(m.title)}</b><small>${m.rating?starsTxt(m.rating):esc(m.year||'')}</small></button>`;
+}
+function bindCells(root){$$('[data-m]',root).forEach(b=>b.onclick=()=>openMovie(movie(b.dataset.m)))}
+function pickForMe(){
+  const f=S.movies.filter(m=>m.status==='watchlist');if(!f.length)return;
+  const m=f[Math.floor(Math.random()*f.length)];
+  openModal(`<h2 class="center">Tonight, watch…</h2><div style="width:46%;margin:12px auto">${postHTML(m,true)}</div><div class="center"><b class="serif" style="font-size:20px">${esc(m.title)}</b><div class="muted" style="font-size:13px">${esc([m.year,m.runtime&&m.runtime+' min',m.genres.slice(0,2).join(', ')].filter(Boolean).join(' · '))}</div></div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="again">${ic(I.dice,17)} Another</button><button class="btn y" id="go">${ic(I.play,17)} Watch it</button></div>`,()=>{
+    $('#again').onclick=pickForMe;
+    $('#go').onclick=()=>{m.status='watching';m.started=today();save();closeModal();render();toast('Enjoy the movie!')};
+  });
+}
+function goalModal(){
+  openModal(`<h2>Yearly goal</h2><p class="muted" style="margin:0;font-size:13px">How many films do you want to watch in ${thisYear()}?</p>
+    <input id="gv" inputmode="numeric" value="${S.goal||''}" placeholder="e.g. 52" style="margin-top:12px">
+    <div class="row" style="margin-top:16px"><button class="btn" id="c">${S.goal?'Remove goal':'Cancel'}</button><button class="btn y" id="s">Save</button></div>`,()=>{
+    $('#c').onclick=()=>{if(S.goal){S.goal=0;save()}closeModal();repaint()};
+    $('#s').onclick=()=>{S.goal=Math.max(0,parseInt($('#gv').value)||0);save();closeModal();repaint()};
+  });
+}
+function dayModal(k){
+  const es=S.log.filter(e=>e.date===k);
+  openModal(`<h2>${nice(k)}</h2>${es.length?es.map(e=>{const m=movie(e.mid);return m?`<div class="res" data-o="${m.id}"><span class="c">${postHTML(m)}</span><span style="flex:1"><b>${esc(m.title)}</b><span>${e.kind==='watch'?'Watched':'Watched some'} · ${logMins(e)} min</span></span><button class="btn sm r" data-x="${e.id}">Remove</button></div>`:''}).join(''):'<div class="empty" style="padding:20px">Nothing watched this day.</div>'}
+    <button class="btn y" id="add" style="margin-top:14px">Add a movie for this day</button>`,()=>{
+    $$('[data-o]',$('#modal')).forEach(r=>r.onclick=e=>{if(!e.target.dataset.x)openMovie(movie(r.dataset.o))});
+    $$('[data-x]',$('#modal')).forEach(b=>b.onclick=()=>{const e=S.log.find(x=>x.id===b.dataset.x),m=movie(e.mid);
+      dropLog(e.id);if(m){m.watches=m.watches.filter(w=>w.lid!==e.id);if(m.lid===e.id){const p=m.watches.pop();if(p){m.watched=p.date;m.rating=p.rating;m.review=p.review;m.lid=p.lid}else{m.status='watchlist';delete m.watched;delete m.lid}}}
+      save();dayModal(k);repaint()});
+    $('#add').onclick=()=>pickMovieModal(m=>{addLog(m,k,m.runtime,'session');save();dayModal(k);repaint()});
+  });
+}
+function pickMovieModal(cb){
+  if(!S.movies.length){closeModal();return addMovie()}
+  openModal(`<h2>Which movie?</h2><input id="pq" placeholder="Filter your movies"><div id="pl"></div>`,()=>{
+    const paint=()=>{const q=normT($('#pq').value);$('#pl').innerHTML=S.movies.filter(m=>!q||normT(m.title).includes(q)).slice(0,40).map(m=>`<button class="res" data-p="${m.id}"><span class="c">${postHTML(m)}</span><span><b>${esc(m.title)}</b><span>${esc(m.year||'')}</span></span></button>`).join('');
+      $$('[data-p]',$('#pl')).forEach(b=>b.onclick=()=>cb(movie(b.dataset.p)))};
+    $('#pq').oninput=paint;paint();
+  });
+}
+
+/* ---------- movies tab ---------- */
+function filtered(){
+  const q=normT(mQuery);
+  let list=mFilter==='liked'?S.movies.filter(m=>m.liked):mFilter==='all'?S.movies.slice():STATUS[mFilter]?S.movies.filter(m=>m.status===mFilter):(()=>{const l=S.lists.find(x=>x.id===mFilter);return l?l.movies.map(movie).filter(Boolean):[]})();
+  if(q)list=list.filter(m=>normT([m.title,m.director,m.cast.join(' '),m.genres.join(' '),m.year].join(' ')).includes(q));
+  const s={added:(a,b)=>String(b.added).localeCompare(String(a.added)),title:(a,b)=>a.title.localeCompare(b.title),year:(a,b)=>String(b.year).localeCompare(String(a.year)),rating:(a,b)=>(b.rating||0)-(a.rating||0),watched:(a,b)=>String(b.watched||'').localeCompare(String(a.watched||''))}[mSort];
+  return s&&mSort!=='added'?list.sort(s):list;
+}
+function vMovies(){
+  const v=$('#view'),n=k=>k==='liked'?S.movies.filter(m=>m.liked).length:k==='all'?S.movies.length:S.movies.filter(m=>m.status===k).length;
+  if(mFilter!=='all'&&!STATUS[mFilter]&&mFilter!=='liked'&&!S.lists.some(l=>l.id===mFilter))mFilter='watchlist';
+  const chips=[['watchlist','Future watch'],['watching','Watching'],['watched','Watched'],['liked','♥ Liked'],['all','All']];
+  const lst=S.lists.find(l=>l.id===mFilter);
+  v.innerHTML=`<div class="bighead"><h1>Movies</h1></div>
+    <div class="chips">${chips.map(([k,l])=>`<button class="chip${mFilter===k?' on':''}" data-f="${k}">${l}<em>${n(k)}</em></button>`).join('')}${S.lists.map(l=>`<button class="chip${mFilter===l.id?' on':''}" data-f="${l.id}">${esc(l.name)}<em>${l.movies.length}</em></button>`).join('')}<button class="chip" id="nl">＋ List</button></div>
+    <div class="tools"><input id="mq" placeholder="Search your movies, cast, genre…" value="${esc(mQuery)}" autocomplete="off"><select id="ms">${[['added','Newest'],['watched','Last watched'],['rating','Rating'],['year','Year'],['title','A–Z']].map(([k,l])=>`<option value="${k}" ${mSort===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    ${lst?`<div class="row" style="margin-bottom:12px"><button class="btn sm" id="lr">Rename list</button><button class="btn sm r" id="ld">Delete list</button></div>`:''}
+    <div id="mg"></div>`;
+  const paint=()=>{const list=filtered(),el=$('#mg');
+    el.innerHTML=list.length?`<div class="grid">${list.map(cellHTML).join('')}</div>`:`<div class="empty"><div class="big">🍿</div>${mQuery?'No movies match that search.':mFilter==='watchlist'?'Your Future watch list is empty.<br>Tap + to find movies to watch later.':mFilter==='liked'?'Tap the heart on a movie to add it here.':lst?'This list is empty. Open a movie and add it to this list.':'Nothing here yet. Tap + to add a movie.'}</div>`;
+    bindCells(el)};
+  paint();
+  $$('[data-f]',v).forEach(b=>b.onclick=()=>{mFilter=b.dataset.f;vMovies()});
+  $('#mq').oninput=e=>{mQuery=e.target.value;paint()};
+  $('#ms').onchange=e=>{mSort=e.target.value;paint()};
+  $('#nl').onclick=()=>listModal();
+  if(lst){$('#lr').onclick=()=>listModal(lst);$('#ld').onclick=()=>{if(confirm(`Delete the list “${lst.name}”? The movies stay in your library.`)){S.lists=S.lists.filter(l=>l!==lst);mFilter='watchlist';save();vMovies()}}}
+}
+function listModal(l,addId){
+  openModal(`<h2>${l?'Rename list':'New list'}</h2><label>Name</label><input id="ln" maxlength="40" placeholder="e.g. Comfort movies, Horror nights" value="${esc(l?l.name:'')}">
+    <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">${l?'Save':'Create'}</button></div>`,()=>{
+    $('#ln').focus();$('#c').onclick=closeModal;
+    $('#s').onclick=()=>{const n=$('#ln').value.trim();if(!n)return;
+      if(l)l.name=n;else{const x={id:uid(),name:n,movies:addId?[addId]:[]};S.lists.push(x);if(!addId)mFilter=x.id}
+      save();closeModal();repaint()};
+  });
+}
+
+/* ---------- one movie ---------- */
+function vMovie(){
+  const m=movie(page.id),v=$('#view');
+  if(!m){page=null;return render()}
+  if(m.imdb&&!m._full&&!VIEW)getMeta(m.type||'movie',m.imdb).then(d=>{if(!d)return;   // fill in anything the search left out
+    let ch=false;['director','writer','cast','runtime','genres','plot','imdbRating','bg','years'].forEach(k=>{const e=m[k];if((e==null||e===''||e===0||(Array.isArray(e)&&!e.length))&&d[k]&&String(d[k]).length){m[k]=d[k];ch=true}});
+    if(!m.poster&&d.poster){m.poster=d.poster;ch=true}m._full=1;if(ch){save();if(page&&page.id===m.id)repaint()}}).catch(()=>{});
+  const RO=VIEW, tw=timesWatched(m);
+  const meta=[m.years||m.year,m.type==='series'?'TV show':'',m.runtime&&m.runtime+' min'+(m.type==='series'?' / ep':''),m.imdbRating&&'IMDb '+m.imdbRating].filter(Boolean).join(' · ');
+  const st=m.status;
+  v.innerHTML=`<div class="hero" style="background-image:${m.bg?`url('${esc(m.bg)}')`:`linear-gradient(160deg,${PAL[hash(m.title)%PAL.length].join(',')})`}"><button class="back" id="pb" aria-label="Back">‹</button>${RO?'':'<button class="more" id="pm" aria-label="More">⋯</button>'}</div>
+    <div class="mhead"><span class="c">${postHTML(m,true)}</span><div style="min-width:0;padding-bottom:4px"><b>${esc(m.title)}</b><span>${esc(meta)}</span>${m.director?`<span>Directed by ${esc(m.director)}</span>`:''}</div></div>
+    ${m.genres.length?`<div class="tags">${m.genres.map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>`:''}
+    ${RO?`<div style="margin:12px 0">${st==='watched'?`Watched${tw>1?` ${tw} times`:''} ${starsTxt(m.rating)}`:STATUS[st]}${m.liked?' <span style="color:#ff4d6d">♥ Liked</span>':''}</div>`:`
+    <div class="acts">
+      <button data-st="watchlist" class="${st==='watchlist'?'on':''}">${ic(I.bookmark)}Future</button>
+      <button data-st="watching" class="${st==='watching'?'on':''}">${ic(I.play)}Watching</button>
+      <button data-st="watched" class="${st==='watched'?'on':''}">${ic(I.check)}${tw>1?'Watched ×'+tw:'Watched'}</button>
+      <button id="like" class="lk${m.liked?' on':''}">${m.liked?heartFill:ic(I.heart)}${m.liked?'Liked':'Like'}</button>
+    </div>`}
+    ${st==='watched'||m.review||RO?`<div class="box"><h3>Your review${RO?'':st==='watched'?`<button id="again">Watched again</button>`:''}</h3>
+      ${RO?(m.review?`<p class="plot" style="white-space:pre-wrap">${esc(m.review)}</p>`:'<div class="muted">No review.</div>'):`
+      <div class="stars" id="rs"></div>
+      <textarea id="rv" placeholder="Write what you thought…" style="margin-top:8px">${esc(m.review||'')}</textarea>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px"><span class="saved" id="sv" style="margin:0">Watched on</span><input type="date" id="wdate" value="${esc(m.watched||'')}" max="${today()}" style="max-width:150px;padding:6px 8px;font-size:13px" aria-label="Date watched"></div>`}
+      ${m.watches.length?`<div style="margin-top:10px"><div class="sec" style="margin:6px 0">Earlier watches</div>${m.watches.slice().reverse().map((w,i)=>`<div class="hist"><div><b>${nice(w.date)}</b>${starsTxt(w.rating)}${w.review?`<p>${esc(w.review)}</p>`:''}</div>${RO?'':`<button class="x" data-wx="${m.watches.length-1-i}">Remove</button>`}</div>`).join('')}</div>`:''}
+    </div>`:''}
+    ${st==='watching'&&!RO?`<div class="row" style="margin-bottom:12px"><button class="btn" id="lt">${ic(I.clock,17)} Log time</button><button class="btn y" id="fin">${ic(I.check,17)} Finished</button></div>`:''}
+    <div class="box">${m.plot?`<p class="plot">${esc(m.plot)}</p>`:''}<dl class="kv">
+      ${m.director?`<dt>Director</dt><dd>${esc(m.director)}</dd>`:''}${m.writer?`<dt>Writer</dt><dd>${esc(m.writer)}</dd>`:''}
+      ${m.cast.length?`<dt>Cast</dt><dd>${esc(m.cast.join(', '))}</dd>`:''}${m.runtime?`<dt>Runtime</dt><dd>${m.runtime} min${m.type==='series'?' per episode':` (${Math.floor(m.runtime/60)}h ${m.runtime%60}m)`}</dd>`:''}
+      ${m.added&&!RO?`<dt>Added</dt><dd>${nice(m.added)}</dd>`:''}</dl>
+      ${m.imdb&&/^tt/.test(m.imdb)?`<a class="btn sm" style="margin-top:12px" href="https://www.imdb.com/title/${esc(m.imdb)}/" target="_blank" rel="noopener">Open on IMDb</a>`:''}</div>
+    ${RO?'':`<div class="box"><h3>Lists<button id="nl2">＋ New list</button></h3><div class="lchips">${S.lists.length?S.lists.map(l=>`<button class="chip${l.movies.includes(m.id)?' on':''}" data-l="${l.id}">${esc(l.name)}</button>`).join(''):'<span class="muted" style="font-size:13px">Make lists like “Comfort movies” or “Watch with friends”.</span>'}</div></div>
+    <div class="box"><h3>Notes<button id="an">＋ Add note</button></h3>${notesFor(m).map(n=>`<button class="note" data-n="${n.id}" style="padding:10px 0"><p style="font-size:15px">${esc(n.text)}</p><small>${nice(n.date)}</small></button>`).join('')||'<span class="muted" style="font-size:13px">Favourite lines, scenes, who you watched it with…</span>'}</div>`}`;
+  $('#pb').onclick=()=>{page=page.prev||null;render()};
+  if(RO)return;
+  $('#pm').onclick=()=>openModal(`<h2>${esc(m.title)}</h2><div class="stack"><button class="btn" id="ed">${ic(I.pen,17)} Edit details</button><button class="btn" id="lg">${ic(I.clock,17)} Log watching time</button><button class="btn r" id="rm">${ic(I.trash,17)} Remove from my movies</button></div>`,()=>{
+    $('#ed').onclick=()=>editModal(m);$('#lg').onclick=()=>logTimeModal(m);
+    $('#rm').onclick=()=>{if(!confirm(`Remove “${m.title}”? Its review, history and notes go too.`))return;
+      S.movies=S.movies.filter(x=>x!==m);S.log=S.log.filter(e=>e.mid!==m.id);S.notes=S.notes.filter(n=>n.mid!==m.id);S.lists.forEach(l=>l.movies=l.movies.filter(i=>i!==m.id));
+      save();closeModal();page=page.prev||null;render();toast('Removed')}});
+  $$('[data-st]',v).forEach(b=>b.onclick=()=>{const s=b.dataset.st;
+    if(s==='watched')return watchedModal(m,m.status==='watched');
+    if(s===m.status)return;
+    if(m.status==='watched'&&!confirm(`Move “${m.title}” back to ${STATUS[s]}? Your review and watch history stay.`))return;
+    m.status=s;if(s==='watching')m.started=today();save();repaint()});
+  $('#like').onclick=()=>{m.liked=!m.liked;save();repaint();toast(m.liked?'Added to Liked':'Removed from Liked')};
+  if($('#rs'))bindStars($('#rs'),()=>m.rating||0,r=>{m.rating=r;save();$('#sv').textContent='Saved'});
+  if($('#rv')){let t;$('#rv').oninput=()=>{$('#sv').textContent='…';clearTimeout(t);t=setTimeout(()=>{m.review=$('#rv').value.trim();save();$('#sv').textContent='Review saved'},600)};
+    $('#rv').onblur=()=>{clearTimeout(t);if(m.review!==$('#rv').value.trim()){m.review=$('#rv').value.trim();save()}}}
+  if($('#wdate'))$('#wdate').onchange=e=>{const d=e.target.value;if(!d)return;m.watched=d;const l=S.log.find(x=>x.id===m.lid);if(l)l.date=d;save();$('#sv').textContent='Date saved'};
+  if($('#again'))$('#again').onclick=()=>watchedModal(m,true);
+  if($('#lt'))$('#lt').onclick=()=>logTimeModal(m);
+  if($('#fin'))$('#fin').onclick=()=>watchedModal(m);
+  $$('[data-wx]',v).forEach(b=>b.onclick=()=>{if(!confirm('Remove this watch from the history?'))return;const w=m.watches.splice(+b.dataset.wx,1)[0];if(w&&w.lid)dropLog(w.lid);save();repaint()});
+  $$('[data-l]',v).forEach(b=>b.onclick=()=>{const l=S.lists.find(x=>x.id===b.dataset.l),i=l.movies.indexOf(m.id);i<0?l.movies.push(m.id):l.movies.splice(i,1);save();repaint()});
+  $('#nl2').onclick=()=>listModal(null,m.id);
+  $('#an').onclick=()=>noteModal(null,m.id);
+  $$('[data-n]',v).forEach(b=>b.onclick=()=>noteModal(S.notes.find(n=>n.id===b.dataset.n)));
+}
+const notesFor=m=>S.notes.filter(n=>n.mid===m.id).sort((a,b)=>b.date.localeCompare(a.date));
+
+/* ---------- reviews and notes ---------- */
+function vReviews(){
+  const v=$('#view');
+  const all=S.movies.flatMap(m=>[...(m.status==='watched'||m.review?[{m,date:m.watched||m.added,rating:m.rating,review:m.review,cur:1}]:[]),...m.watches.map(w=>({m,...w}))]).filter(r=>r.review||r.rating).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  v.innerHTML=`<div class="bighead"><h1>${revView==='reviews'?'Reviews':'Notes'}</h1>${revView==='notes'?`<button class="btn sm y" id="nn">＋ Note</button>`:`<button class="btn sm y" id="wr">＋ Review</button>`}</div>
+    <div class="seg"><button data-r="reviews" class="${revView==='reviews'?'on':''}">Reviews · ${all.length}</button><button data-r="notes" class="${revView==='notes'?'on':''}">Notes · ${S.notes.length}</button></div>
+    <div class="tools"><input id="rq" placeholder="Search ${revView}…" autocomplete="off"></div><div id="rl"></div>`;
+  const paint=()=>{const q=normT($('#rq').value),el=$('#rl');
+    if(revView==='reviews'){const list=all.filter(r=>!q||normT(r.m.title+' '+r.review).includes(q));
+      el.innerHTML=list.length?list.map(r=>`<button class="rv" data-m="${r.m.id}"><span class="c">${postHTML(r.m)}</span><span style="min-width:0;flex:1"><b>${esc(r.m.title)} <small style="display:inline">${esc(r.m.year||'')}</small></b><small>${starsTxt(r.rating)} ${r.m.liked&&r.cur?'<span class="heart">♥</span>':''} ${r.cur?'':'· earlier watch'} · ${nice(r.date)}</small>${r.review?`<p>${esc(r.review)}</p>`:''}</span></button>`).join('')
+        :`<div class="empty"><div class="big">✍️</div>${q?'No reviews match.':'No reviews yet. Mark a movie as watched and write what you thought.'}</div>`;
+      bindCells(el)}
+    else{const list=S.notes.filter(n=>!q||normT(n.text+' '+((movie(n.mid)||{}).title||'')).includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+      el.innerHTML=list.length?list.map(n=>{const m=movie(n.mid);return `<button class="note" data-n="${n.id}"><p>${esc(n.text)}</p><small>${m?esc(m.title)+' · ':''}${nice(n.date)}</small></button>`}).join('')
+        :`<div class="empty"><div class="big">📝</div>${q?'No notes match.':'Keep favourite quotes, scenes and thoughts here.'}</div>`;
+      $$('[data-n]',el).forEach(b=>b.onclick=()=>noteModal(S.notes.find(n=>n.id===b.dataset.n)))}};
+  paint();$('#rq').oninput=paint;
+  $$('[data-r]',v).forEach(b=>b.onclick=()=>{revView=b.dataset.r;vReviews()});
+  if($('#nn'))$('#nn').onclick=()=>noteModal();
+  if($('#wr'))$('#wr').onclick=()=>pickMovieModal(m=>m.status==='watched'?openMovie(m):watchedModal(m));
+}
+function noteModal(n,mid){
+  const x=n||{text:'',mid:mid||'',date:today()};
+  openModal(`<h2>${n?'Note':'New note'}</h2><textarea id="nt" placeholder="A line you loved, a scene, a thought…" style="min-height:140px">${esc(x.text)}</textarea>
+    <label>Movie (optional)</label><select id="nm"><option value="">None</option>${S.movies.map(m=>`<option value="${m.id}" ${m.id===x.mid?'selected':''}>${esc(m.title)}${m.year?' ('+esc(m.year)+')':''}</option>`).join('')}</select>
+    <div class="row" style="margin-top:16px">${n?`<button class="btn r" id="d">Delete</button>`:`<button class="btn" id="c">Cancel</button>`}<button class="btn y" id="s">Save</button></div>`,()=>{
+    if(!n)$('#nt').focus();
+    if($('#c'))$('#c').onclick=closeModal;
+    if($('#d'))$('#d').onclick=()=>{if(confirm('Delete this note?')){S.notes=S.notes.filter(y=>y!==n);save();closeModal();repaint()}};
+    $('#s').onclick=()=>{const t=$('#nt').value.trim();if(!t)return toast('Write something first');
+      if(n)Object.assign(n,{text:t,mid:$('#nm').value});else S.notes.push({id:uid(),text:t,mid:$('#nm').value,date:today()});
+      save();closeModal();repaint()};
+  });
+}
+
+/* ---------- stats ---------- */
+function vStats(){
+  const v=$('#view');
+  v.innerHTML=`<div class="bighead"><h1>Stats</h1></div><div class="seg">${[['overview','Overview'],['calendar','Calendar'],['wrap','Year wrap']].map(([k,l])=>`<button data-sv="${k}" class="${statView===k?'on':''}">${l}</button>`).join('')}</div><div id="sv2"></div>`;
+  $$('[data-sv]',v).forEach(b=>b.onclick=()=>{statView=b.dataset.sv;vStats()});
+  ({overview:sOverview,calendar:sCalendar,wrap:sWrap})[statView]($('#sv2'));
+}
+function topCounts(arr,n=5){const c={};arr.forEach(x=>{if(x)c[x]=(c[x]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,n)}
+function barsHTML(rows){const mx=Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(([k,n])=>`<div><span>${esc(k)}</span><i style="width:${Math.max(4,n/mx*60)}%"></i><em>${n}</em></div>`).join('')}</div>`}
+function sOverview(el){
+  const W=allWatches(),films=S.movies.filter(m=>m.type!=='series'&&timesWatched(m)).length,shows=S.movies.filter(m=>m.type==='series'&&timesWatched(m)).length;
+  const ty=thisYear(),yw=watchedYear(ty),rated=W.filter(w=>w.rating),avg=rated.length?(rated.reduce((a,w)=>a+w.rating,0)/rated.length).toFixed(1):'–';
+  const months=[...Array(12)].map((_,i)=>yw.filter(w=>+w.date.slice(5,7)===i+1).length),mx=Math.max(1,...months);
+  const wm=W.map(w=>w.m);
+  el.innerHTML=`<div class="tiles">
+      <div class="tile"><b>${films}</b><span>Films watched</span></div><div class="tile"><b>${hrs(totalMins())}</b><span>Hours watched</span></div>
+      <div class="tile"><b>${yw.length}</b><span>Watched in ${ty}</span></div><div class="tile"><b>${avg}</b><span>Average rating</span></div>
+      <div class="tile"><b>${shows}</b><span>TV shows finished</span></div><div class="tile"><b>${S.movies.filter(m=>m.liked).length}</b><span>Liked</span></div></div>
+    <div class="card streak">${ic(I.flame,48)}<div><b>${plural(weekStreak(),'week')} in a row</b><span>Best: ${plural(bestWeekStreak(),'week')} · day streak ${dayStreak()}</span></div></div>
+    <button class="card goal" id="goal">${ring(S.goal?yw.length/S.goal:0)}<div><b>${S.goal?`${yw.length} of ${S.goal} films`:'No goal yet'}</b><span>${S.goal?`${Math.max(0,S.goal-yw.length)} to go in ${ty}`:`Tap to set a ${ty} goal`}</span></div></button>
+    <div class="card"><div class="sec" style="margin:0">Watched per month · ${ty}</div><div class="chart">${months.map(n=>`<i style="height:${n/mx*100}%">${n?`<em>${n}</em>`:''}</i>`).join('')}</div><div class="xl">${'JFMAMJJASOND'.split('').map(c=>`<span>${c}</span>`).join('')}</div></div>
+    ${wm.length?`<div class="card"><div class="sec" style="margin:0 0 4px">Top genres</div>${barsHTML(topCounts(wm.flatMap(m=>m.genres)))}</div>
+    <div class="card"><div class="sec" style="margin:0 0 4px">Directors you watch most</div>${barsHTML(topCounts(wm.map(m=>(m.director||'').split(',')[0].trim())))}</div>
+    <div class="card"><div class="sec" style="margin:0 0 4px">Actors you see most</div>${barsHTML(topCounts(wm.flatMap(m=>m.cast.slice(0,5))))}</div>
+    <div class="card"><div class="sec" style="margin:0 0 4px">Your ratings</div>${barsHTML([5,4,3,2,1].map(s=>['★'.repeat(s),W.filter(w=>w.rating===s).length]))}</div>`:'<div class="empty">Watch and rate a few movies to see more stats here.</div>'}`;
+  $('#goal').onclick=goalModal;
+}
+function sCalendar(el){
+  const y=calM.getFullYear(),mo=calM.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();
+  const mk=`${y}-${String(mo+1).padStart(2,'0')}`,ml=S.log.filter(e=>e.date.startsWith(mk));
+  el.innerHTML=`<div class="mnav"><button id="pv">‹</button><b>${calM.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button id="nx">›</button></div>
+    <div class="dow">${'MTWTFSS'.split('').map(c=>`<span>${c}</span>`).join('')}</div>
+    <div class="cal">${'<span style="background:none"></span>'.repeat(first)}${[...Array(days)].map((_,i)=>{const k=`${mk}-${String(i+1).padStart(2,'0')}`,es=S.log.filter(e=>e.date===k),m=es.length&&movie(es[es.length-1].mid);
+      return `<button data-day="${k}" class="${k===today()?'td':''}"><span class="dn">${i+1}</span>${m?postHTML(m):''}${es.length>1?`<span class="n2">${es.length}</span>`:''}</button>`}).join('')}</div>
+    <div class="tiles" style="margin-top:14px"><div class="tile"><b>${ml.filter(e=>e.kind==='watch').length}</b><span>Watched this month</span></div><div class="tile"><b>${hrs(totalMins(e=>e.date.startsWith(mk)))}</b><span>Hours</span></div></div>`;
+  $('#pv').onclick=()=>{calM=new Date(y,mo-1,1);sCalendar(el)};$('#nx').onclick=()=>{calM=new Date(y,mo+1,1);sCalendar(el)};
+  $$('[data-day]',el).forEach(b=>b.onclick=()=>dayModal(b.dataset.day));
+}
+function sWrap(el){
+  const years=[...new Set([thisYear(),...S.log.map(e=>yearOf(e.date)),...allWatches().map(w=>yearOf(w.date))].filter(Boolean))].sort().reverse();
+  const Y=String(wrapYear),yw=watchedYear(Y).sort((a,b)=>a.date.localeCompare(b.date)),ms=yw.map(w=>w.m);
+  const wc=(lab,m,extra)=>m?`<button class="wcard" data-m="${m.id}"><span class="c">${postHTML(m)}</span><span><span>${lab}</span><b>${esc(m.title)}</b>${extra||''}</span></button>`:'';
+  const top=yw.filter(w=>w.rating).sort((a,b)=>b.rating-a.rating)[0],long=ms.filter(m=>m.type!=='series').sort((a,b)=>(b.runtime||0)-(a.runtime||0))[0];
+  const g=topCounts(ms.flatMap(m=>m.genres),1)[0],d=topCounts(ms.map(m=>(m.director||'').split(',')[0].trim()),1)[0],a=topCounts(ms.flatMap(m=>m.cast.slice(0,5)),1)[0];
+  const re=topCounts(yw.map(w=>w.m.id),1)[0];
+  el.innerHTML=`<div class="chips">${years.map(y=>`<button class="chip${y===Y?' on':''}" data-y="${y}">${y}</button>`).join('')}</div>
+    ${yw.length?`<div class="wraph"><b>${yw.length}</b><span>${yw.length===1?'film':'films'} watched in ${Y}</span></div>
+    <div class="tiles"><div class="tile"><b>${hrs(totalMins(e=>yearOf(e.date)===Y))}</b><span>Hours of watching</span></div><div class="tile"><b>${ms.filter(m=>m.liked).length}</b><span>Liked</span></div>
+      <div class="tile"><b>${esc(g?g[0]:'–')}</b><span>Favourite genre</span></div><div class="tile"><b>${(()=>{const r=yw.filter(w=>w.rating);return r.length?(r.reduce((s,w)=>s+w.rating,0)/r.length).toFixed(1):'–'})()}</b><span>Average rating</span></div></div>
+    ${wc('Top rated',top&&top.m,top?starsTxt(top.rating):'')}${wc('First of the year',yw[0].m,`<span style="text-transform:none">${nice(yw[0].date)}</span>`)}${yw.length>1?wc('Latest',yw[yw.length-1].m,`<span style="text-transform:none">${nice(yw[yw.length-1].date)}</span>`):''}
+    ${wc('Longest film',long,long&&long.runtime?`<span style="text-transform:none">${long.runtime} min</span>`:'')}${re&&re[1]>1?wc('Watched most',movie(re[0]),`<span style="text-transform:none">${re[1]} times</span>`):''}
+    ${d?`<div class="wcard"><span><span>Director of the year</span><b>${esc(d[0])}</b><span style="text-transform:none">${plural(d[1],'film')}</span></span></div>`:''}
+    ${a?`<div class="wcard"><span><span>Most seen actor</span><b>${esc(a[0])}</b><span style="text-transform:none">${plural(a[1],'film')}</span></span></div>`:''}
+    <div class="sec">Everything you watched</div><div class="wgrid">${yw.map(w=>`<button data-m="${w.m.id}">${postHTML(w.m)}</button>`).join('')}</div>`
+    :`<div class="empty"><div class="big">🎞️</div>Nothing watched in ${Y} yet.</div>`}`;
+  $$('[data-y]',el).forEach(b=>b.onclick=()=>{wrapYear=+b.dataset.y;sWrap(el)});
+  bindCells(el);
+}
+
+/* ---------- profile ---------- */
+const profileName=()=>S.name||(auth?auth.username.split('@')[0]:'Movie lover');
+function vProfile(){
+  const v=$('#view'),W=allWatches();
+  v.innerHTML=`<div class="bighead"><h1>Profile</h1></div>
+    <div class="hhead"><div class="avatar big">${esc(profileName()[0].toUpperCase())}</div><div style="flex:1;min-width:0"><b style="font-size:24px">${esc(profileName())}</b><i>${auth?esc(auth.username):'Not signed in'}</i></div><button class="btn sm" id="pe">Edit</button></div>
+    <div class="pstats"><div><b>${S.movies.filter(m=>timesWatched(m)).length}</b><span>Watched</span></div><div><b>${watchedYear(thisYear()).length}</b><span>This year</span></div><div><b>${S.movies.filter(m=>m.status==='watchlist').length}</b><span>Future</span></div><div><b>${hrs(totalMins())}</b><span>Hours</span></div></div>
+    <div class="plist">
+      ${auth?`<div style="padding:14px"><div style="font-size:14px">Signed in as <b>${esc(auth.username)}</b></div><div class="sync" id="sync">${esc(syncState||'Saved to your account')}</div></div>`
+        :`<button id="login">${ic(I.user,20)}Log in or create an account<em>keep your movies on every device</em></button>`}
+      <button id="share">${ic(I.share,20)}Share my movies<em>${auth?'a link':'needs an account'}</em></button>
+      <button id="theme">${ic(I.palette,20)}Theme<em>${esc((APP_THEMES[S.theme]||APP_THEMES.cinema)[0])}</em></button>
+    </div>
+    <div class="plist">
+      <button id="exp">${ic(I.down,20)}Download a backup</button>
+      <button id="imp">${ic(I.up,20)}Restore from a backup</button>
+      ${auth?`<button id="lo" class="danger">${ic(I.out,20)}Log out</button>`:''}
+    </div>
+    <p class="muted center" style="font-size:11px;margin-top:18px">Movie details and posters from Cinemeta (IMDb data).<br>${plural(W.length,'watch')} logged · Movie Shelf</p>`;
+  $('#pe').onclick=()=>openModal(`<h2>Edit profile</h2><label>Your name</label><input id="pn" maxlength="30" value="${esc(profileName())}">
+    <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
+    $('#c').onclick=closeModal;$('#s').onclick=()=>{const n=$('#pn').value.trim();if(!n)return;S.name=n;save();closeModal();render()}});
+  if($('#login'))$('#login').onclick=()=>showGate();
+  if($('#lo'))$('#lo').onclick=logOut;
+  $('#theme').onclick=()=>{page={type:'theme'};render()};
+  $('#share').onclick=shareModal;
+  $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`movie-shelf-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  $('#imp').onclick=()=>{const f=$('#pick');f.value='';f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text());if(!Array.isArray(d.movies))throw 0;
+      if(!confirm(`Replace your movies with the ${d.movies.length} in this backup?`))return;S=d;ensure();save();render();toast('Backup restored')}catch(e){toast('That file is not a Movie Shelf backup')}};f.click()};
+}
+async function shareModal(){
+  if(!auth){toast('Log in first to get a share link');return showGate()}
+  openModal('<h2>Share my movies</h2><div class="muted">Making a link…</div>');
+  let s;try{await push();s=await api('share','POST',{})}catch(e){openModal(`<h2>Share my movies</h2><div class="muted">${esc(e.message)}</div>`);return}
+  const u=new URL(location.href);u.search='?u='+encodeURIComponent(s.id);u.hash='';
+  if(/^(localhost|127\.|\[::1\])/.test(u.hostname)&&s.lan)u.hostname=s.lan;   // a link others on your Wi-Fi can open
+  openModal(`<h2>Share my movies</h2><p class="muted" style="font-size:13px;margin:0">Anyone with this link can see your movies, ratings, likes and reviews. Not your notes or your email.</p>
+    <div class="linkbox"><input id="sl" readonly value="${esc(u.href)}"><button class="btn sm y" id="cp">Copy</button></div>
+    <div class="row" style="margin-top:14px">${navigator.share?'<button class="btn" id="ns">Share…</button>':''}<button class="btn r" id="us">Stop sharing</button></div>`,()=>{
+    $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(u.href);toast('Link copied')}catch(e){$('#sl').select();document.execCommand('copy');toast('Link copied')}};
+    if($('#ns'))$('#ns').onclick=()=>navigator.share({title:profileName()+"'s movies",url:u.href}).catch(()=>{});
+    $('#us').onclick=async()=>{try{await api('unshare','POST',{});closeModal();toast('The old link no longer works')}catch(e){toast(e.message)}};
+  });
+}
+const APP_THEMES={
+  cinema:['Cinema','Velvet red and popcorn gold.','#120c0d','#1d1415','#2a1d1f','#f6ece6','#a48f8a','#3a2a2c','#d8343f','#fff4ef','#f2b632'],
+  midnight:['Midnight','True black, for OLED screens.','#000000','#121214','#1e1e21','#f2f2f2','#8a8a90','#2a2a2e','#ffc933','#1a1200','#ffc933'],
+  noir:['Noir','Black and white, like an old film.','#0d0d0d','#181818','#242424','#f0f0f0','#8f8f8f','#333333','#e8e8e8','#111111','#cfcfcf'],
+  popcorn:['Popcorn','Butter cream and ticket red.','#fbf3e4','#f3e7d0','#eadbbd','#2b1a10','#86705a','#dcc9a6','#c8282f','#fff8ee','#c58a12'],
+  neon:['Neon Night','Arcade purple with neon pink.','#120b24','#1c1236','#281a48','#f2eaff','#9d8dc4','#35265c','#ff3d9a','#20031a','#4ee6ff'],
+  ocean:['Drive-in','Night blue and sodium orange.','#0b1622','#122233','#1a2e44','#e8f1fa','#8aa2bb','#24405c','#ff8a2a','#1a0d00','#ffd166'],
+  forest:['Evergreen','Pine green, cranberry and gold.','#10221b','#193027','#223d32','#eef3e6','#8fa896','#2f4c40','#c2414e','#fff3ee','#e0b85a'],
+  sakura:['Sakura','Plum black and blossom pink.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850']};
+function applyAppTheme(){
+  const t=APP_THEMES[S.theme]||APP_THEMES.cinema,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t,st=document.documentElement.style;
+  Object.entries({bg,card,card2,fg,muted,line,accent,accentfg,gold,nav:card2+'e6'}).forEach(([k,v])=>st.setProperty('--'+k,v));
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=bg;
+}
+function vTheme(){
+  const v=$('#view'),cur=APP_THEMES[S.theme]?S.theme:'cinema';
+  v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1>Theme</h1><span></span></div>
+    ${Object.entries(APP_THEMES).map(([k,t])=>`<button class="thcard${cur===k?' on':''}" data-th="${k}"><span class="thsw" style="background:${t[2]}"><i style="width:9px;height:22px;background:${t[8]}"></i><i style="flex:1;height:4px;background:${t[5]};box-shadow:0 8px 0 ${t[6]},0 -8px 0 ${t[10]}"></i></span><span><b>${t[0]}</b><span>${t[1]}</span></span></button>`).join('')}`;
+  $('#pb').onclick=()=>{page=null;render()};
+  $$('[data-th]',v).forEach(x=>x.onclick=()=>{S.theme=x.dataset.th;applyAppTheme();save();repaint()});
+}
+
+/* ---------- a shared page: read only ---------- */
+let shareFilter='watched';
+async function viewShared(){
+  $('#nav').style.display='none';
+  const v=$('#view');v.innerHTML='<div class="empty">Opening…</div>';
+  let j;
+  try{j=await api('shared/'+encodeURIComponent(SHARE_ID))}
+  catch(e){v.innerHTML=`<div class="empty"><p>${esc(e.status===404?'This page is not shared any more.':e.message)}</p><a class="btn sm y" href="${location.pathname}">Open Movie Shelf</a></div>`;return}
+  S=Object.assign(EMPTY(),j.data||{},{theme:S.theme});ensure();
+  document.title=j.name+"'s movies";
+  const paint=()=>{
+    const list=shareFilter==='liked'?S.movies.filter(m=>m.liked):shareFilter==='reviews'?S.movies.filter(m=>m.review):S.movies.filter(m=>m.status===shareFilter);
+    v.innerHTML=`<div class="hhead"><div class="avatar">${esc(j.name[0].toUpperCase())}</div><div><i>Shared with you</i><b>${esc(j.name)}'s movies</b></div></div>
+      <div class="chips">${[['watched','Watched'],['liked','♥ Liked'],['reviews','Reviews'],['watchlist','Future watch'],['watching','Watching']].map(([k,l])=>`<button class="chip${shareFilter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+      ${!list.length?'<div class="empty">Nothing here.</div>':shareFilter==='reviews'?list.map(m=>`<button class="rv" data-m="${m.id}"><span class="c">${postHTML(m)}</span><span style="flex:1;min-width:0"><b>${esc(m.title)}</b><small>${starsTxt(m.rating)} ${m.liked?'♥':''}</small><p>${esc(m.review)}</p></span></button>`).join(''):`<div class="grid">${list.map(cellHTML).join('')}</div>`}
+      <div class="center" style="margin-top:24px"><a class="btn sm" href="${location.pathname}">Make your own Movie Shelf</a></div>`;
+    $$('[data-f]',v).forEach(b=>b.onclick=()=>{shareFilter=b.dataset.f;paint()});
+    $$('[data-m]',v).forEach(b=>b.onclick=()=>{page={type:'movie',id:b.dataset.m};vMovie();$('#pb').onclick=()=>{page=null;paint()}});
+  };
+  paint();
+}
+
+/* ---------- accounts: the movies are saved to the server when you are logged in ---------- */
+var auth=null, syncT=null, syncState='', lastPushed='';
+try{auth=JSON.parse(localStorage.getItem(AKEY))}catch(e){}
+async function api(path,method='GET',body){
+  let r;
+  try{r=await fetch('api/'+path,{method,headers:Object.assign({'Content-Type':'application/json'},auth?{Authorization:'Bearer '+auth.token}:{}),body:body===undefined?undefined:JSON.stringify(body)})}
+  catch(e){throw new Error('Cannot reach the server')}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!j)throw Object.assign(new Error('Accounts need the app started with server.py'),{status:r.status});
+  if(!r.ok)throw Object.assign(new Error(j.error||'Request failed'),{status:r.status});
+  return j;
+}
+function setSync(t){syncState=t;const el=$('#sync');if(el)el.textContent=t}
+function setAuth(a){auth=a;try{if(a){localStorage.setItem(AKEY,JSON.stringify(a));localStorage.setItem(LKEY,a.username)}else localStorage.removeItem(AKEY)}catch(e){}}
+function queuePush(){if(!auth)return;clearTimeout(syncT);syncT=setTimeout(push,900)}
+async function push(){
+  clearTimeout(syncT);syncT=null;if(!auth)return true;
+  const js=JSON.stringify(S);
+  if(js!==lastPushed){
+    setSync('Saving…');
+    try{await api('data','PUT',{data:S});lastPushed=js}
+    catch(e){
+      if(e.status===401){setAuth(null);showGate('Your session ended. Please log in again.')}
+      setSync('Not saved to your account: '+e.message);return false}
+  }
+  setSync('Saved to your account');return true;
+}
+function useServerData(d){S=d;ensure();lastPushed=JSON.stringify(S);try{localStorage.setItem(KEY,lastPushed)}catch(e){}}
+async function signIn(mode,username,password){
+  const j=await api(mode,'POST',{username,password});
+  setAuth({token:j.token,username:j.username});
+  if(j.data)useServerData(j.data);          // an existing account: its movies replace what is in this browser
+  else await push();                        // a new or empty account: it takes the movies in this browser
+}
+async function logOut(){
+  if(!(await push())){if(!confirm('Your latest changes could not be saved to your account. Log out anyway and lose them?'))return}
+  try{await api('logout','POST',{})}catch(e){}
+  setAuth(null);S=EMPTY();ensure();lastPushed='';
+  try{localStorage.removeItem(KEY);localStorage.removeItem(GKEY)}catch(e){}
+  tab='home';page=null;render();showGate();
+}
+function showGate(msg){
+  const g=$('#gate');let last='';try{last=localStorage.getItem(LKEY)||''}catch(e){}
+  g.innerHTML=`<img class="logo" src="assets/icons/icon-192.png" alt=""><h2>Movie Shelf</h2><p class="center" style="margin:0 0 18px;color:#cbb">Log in to keep your movies on any device.</p>
+    <label>Email or username</label><input id="gu" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(last)}">
+    <label>Password (6 characters or more)</label><input id="gp" type="password" autocomplete="current-password">
+    <div class="err" id="ge">${esc(msg||'')}</div>
+    <div class="stack"><button class="btn y" id="gl">Log in</button><button class="btn" id="gs">Create account</button></div>
+    <button class="skip" id="gk">Continue without an account</button>`;
+  g.classList.add('show');
+  const go=async mode=>{
+    const u=$('#gu').value.trim(),p=$('#gp').value;
+    if(!u||!p){$('#ge').textContent='Enter a username and a password';return}
+    $('#gl').disabled=$('#gs').disabled=true;$('#ge').textContent='';
+    try{await signIn(mode,u,p);g.classList.remove('show');g.innerHTML='';render();toast(mode==='signup'?'Account created':'Logged in')}
+    catch(e){
+      $('#gl').disabled=$('#gs').disabled=false;
+      if(mode==='login'&&e.status===401&&last===u.toLowerCase()&&S.movies.length){   // the server lost its accounts, but this phone still has the movies
+        $('#ge').innerHTML=`The server no longer has this account.<br>Your ${S.movies.length} movies are still on this phone.<br><button class="btn y sm" id="grec" style="margin-top:10px">Restore my account</button>`;
+        $('#grec').onclick=()=>go('signup');
+      }else $('#ge').textContent=e.message;
+    }
+  };
+  $('#gl').onclick=()=>go('login');$('#gs').onclick=()=>go('signup');
+  $('#gp').onkeydown=e=>{if(e.key==='Enter')go('login')};
+  $('#gk').onclick=()=>{try{localStorage.setItem(GKEY,'1')}catch(e){}g.classList.remove('show');g.innerHTML=''};
+}
+(()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
+  fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
+if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!window.__reloaded){window.__reloaded=1;location.reload()}});
+}
+async function boot(){
+  ensure();
+  if(VIEW)return viewShared();
+  render();
+  let guest=false;try{guest=!!localStorage.getItem(GKEY)}catch(e){}
+  if(!auth){if(!guest)showGate();return}
+  try{const j=await api('data');if(j.data){useServerData(j.data);render()}else await push()}
+  catch(e){
+    if(e.status===401){setAuth(null);showGate('Your session ended. Please log in again.')}
+    else setSync('Offline: showing the copy saved in this browser')}
+}
+window.addEventListener('pagehide',()=>{if(auth&&syncT&&JSON.stringify(S)!==lastPushed)fetch('api/data',{method:'PUT',keepalive:true,headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({data:S})})});
+boot();
+</script>
+</body>
+</html>

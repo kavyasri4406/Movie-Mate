@@ -1,0 +1,16 @@
+{
+  "name": "Movie Shelf",
+  "short_name": "Movie Shelf",
+  "description": "Track movies to watch, rate and review what you watched, and keep a list of favourites.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#120c0d",
+  "theme_color": "#120c0d",
+  "icons": [
+    {"src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

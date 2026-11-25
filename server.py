@@ -24,6 +24,7 @@ IMG_URL = re.compile(r'^https://images\.metahub\.space/(poster|background|logo)/
 CINE_PATH = re.compile(r'^(catalog|meta)/(movie|series)/[A-Za-z0-9_=%.:+\-]{1,200}\.json$')
 CINE_CACHE = {}                      # path -> (time, body)
 IMG_CACHE = {}
+YT_CACHE = {}
 FAILS = {}                           # (ip, username) -> recent failed login times
 
 
@@ -226,6 +227,48 @@ def poster(url):
     return 200, body, ctype
 
 
+def yt_trailers(q):
+    """Search YouTube for a trailer when Cinemeta's trailer links don't play.
+    Returns short videos (10 minutes or less), trailers and teasers first, as JSON bytes."""
+    hit = YT_CACHE.get(q)
+    if hit and hit[0] > time.time() - 86400:
+        return 200, hit[1]
+    req = urllib.request.Request('https://www.youtube.com/results?hl=en&search_query=' + urllib.parse.quote(q),
+                                 headers={'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36',
+                                          'Accept-Language': 'en'})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            html = r.read(4_000_000).decode('utf-8', 'replace')
+        m = re.search(r'var ytInitialData = (\{.*?\});</script>', html)
+        data = json.loads(m.group(1)) if m else {}
+    except Exception:
+        return 502, b'[]'
+    found = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            v = o.get('videoRenderer')
+            if isinstance(v, dict) and v.get('videoId'):
+                title = ''.join(x.get('text', '') for x in (v.get('title') or {}).get('runs', []))
+                length = (v.get('lengthText') or {}).get('simpleText', '')
+                parts = [int(x) for x in length.split(':') if x.isdigit()]
+                secs = sum(n * 60 ** i for i, n in enumerate(reversed(parts))) if parts else 0
+                if 0 < secs <= 600:
+                    found.append({'id': v['videoId'], 'title': title[:150], 'secs': secs})
+            for x in o.values():
+                walk(x)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(data)
+    found.sort(key=lambda v: 0 if re.search(r'trailer|teaser', v['title'], re.I) else 1)
+    body = json.dumps(found[:6]).encode()
+    if len(YT_CACHE) > 500:
+        YT_CACHE.clear()
+    YT_CACHE[q] = (time.time(), body)
+    return 200, body
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = 'MovieShelf/1.0'
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.webmanifest': 'application/manifest+json', '.js': 'text/javascript'}
@@ -296,6 +339,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(400, {'error': 'Bad movie request'})
             code, body = cinemeta(p)
             return self.send_bytes(code, body, 'public, max-age=3600' if code == 200 else 'no-store')
+        if (method, name) == ('GET', 'yt'):          # trailer search when Cinemeta's links don't play
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('q', [''])[0].strip()
+            if not 2 <= len(q) <= 120:
+                return self.send_json(400, {'error': 'Bad search'})
+            code, body = yt_trailers(q)
+            return self.send_bytes(code, body, 'public, max-age=86400' if code == 200 else 'no-store')
         if (method, name) == ('GET', 'img'):         # posters for the share card
             u = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('u', [''])[0]
             if not IMG_URL.match(u):

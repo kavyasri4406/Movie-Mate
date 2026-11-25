@@ -349,11 +349,19 @@ async function trailerModal(m,onClose){
     };
     const skip=()=>{
       if(i+1<ids.length){play(i+1);toast('That video was not a trailer, trying the next one')}
+      else if(!searched)findMore();
       else{f=null;box.innerHTML='<div class="center muted" style="padding:60px 16px;font-size:14px">No trailer can play here. Try Search YouTube.</div>';note.textContent='';$('#tn').style.display='none'}
     };
+    // none of the known links play: ask YouTube for "<title> <year> trailer"
+    let searched=false;
+    const findMore=async()=>{searched=true;f=null;
+      box.innerHTML='<div class="center muted" style="padding:60px 16px;font-size:14px">Looking for the trailer on YouTube…</div>';note.textContent='';
+      let more=[];try{const r=await fetch('api/yt?q='+q);if(r.ok)more=(await r.json()).map(v=>v.id).filter(id=>/^[\w-]{6,20}$/.test(id)&&!ids.includes(id))}catch(e){}
+      if(!document.contains(box))return;
+      if(more.length){const k=ids.length;ids.push(...more);$('#tn').style.display='';play(k)}else skip()};
     $('#tn').onclick=()=>play((i+1)%ids.length);
     $('#tc').onclick=onClose||closeModal;
-    if(ids.length)play(0);else skip();
+    if(ids.length)play(0);else findMore();
   });
 }
 async function getMeta(type,id){
@@ -501,7 +509,7 @@ async function movieSheet(m){
       ${m.genres.length?`<div class="tags" style="margin-top:8px">${m.genres.slice(0,4).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>`:''}</div></div>
     ${m.plot?`<p class="plot">${esc(m.plot)}</p>`:''}
     <div class="stack">
-      ${(m.trailers||[]).length||m.trailer?`<button class="btn" id="trs">${ic(I.play,17)} Play trailer</button>`:''}
+      <button class="btn" id="trs">${ic(I.play,17)} Play trailer</button>
       <button class="btn y" data-s="watchlist">${ic(I.bookmark,17)} Add to Future watch</button>
       <div class="row"><button class="btn" data-s="watching">${ic(I.play,17)} Watching</button><button class="btn" data-s="watched">${ic(I.check,17)} Watched</button></div>
       <button class="toggle" id="lk" style="justify-content:center">${ic(I.heart,18)} Like</button>
@@ -734,9 +742,9 @@ function vMovie(){
       <button id="like" class="lk${m.liked?' on':''}">${m.liked?heartFill:ic(I.heart)}${m.liked?'Liked':'Like'}</button>
     </div>`}
     <div class="box"><h3>Watch it</h3>
-      ${m.trailer?`<button class="btn" id="trl" style="margin-bottom:12px">${ic(I.play,17)} Play trailer</button>`:''}
+      <button class="btn" id="trl" style="margin-bottom:12px">${ic(I.play,17)} Play trailer</button>
       <div class="muted" style="font-size:13px;margin-bottom:8px">Where is it streaming? JustWatch shows which app has it in India, or search an app:</div>
-      <div class="lchips">${whereHTML(m)}${m.trailer?'':`<a class="chip" href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${m.title} ${m.year||''} trailer`))}" target="_blank" rel="noopener">Find the trailer</a>`}</div></div>
+      <div class="lchips">${whereHTML(m)}</div></div>
     ${st==='watched'||m.review||RO?`<div class="box"><h3>Your review${RO?'':st==='watched'?`<button id="again">Watched again</button>`:''}</h3>
       ${RO?(m.review?`<p class="plot" style="white-space:pre-wrap">${esc(m.review)}</p>`:'<div class="muted">No review.</div>'):`
       <div class="stars" id="rs"></div>

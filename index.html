@@ -257,10 +257,10 @@ function norm(x,type){
   const runtime=parseInt(String(x.runtime||'').replace(/[^\d]/g,''))||0;
   const yr=String(x.releaseInfo||x.year||'');
   return {imdb:x.imdb_id||x.id,type:type||x.type||'movie',title:x.name||'',year:yr.slice(0,4),years:yr,poster:x.poster||'',bg:x.background||'',
-    director:(x.director||[]).join(', '),writer:(x.writer||[]).slice(0,3).join(', '),cast:(x.cast||[]).slice(0,10),runtime,genres:x.genres||x.genre||[],plot:x.description||'',imdbRating:x.imdbRating||'',country:x.country||'',trailer:ytId(x)};
+    director:(x.director||[]).join(', '),writer:(x.writer||[]).slice(0,3).join(', '),cast:(x.cast||[]).slice(0,10),runtime,genres:x.genres||x.genre||[],plot:x.description||'',imdbRating:x.imdbRating||'',country:x.country||'',trailer:ytIds(x)[0]||'',trailers:ytIds(x)};
 }
-// the first YouTube trailer Cinemeta knows about
-function ytId(x){const t=((x.trailerStreams||[])[0]||{}).ytId||((x.trailers||[])[0]||{}).source||'';return /^[\w-]{6,20}$/.test(t)?t:''}
+// the YouTube trailers Cinemeta knows about
+function ytIds(x){return [...new Set([...(x.trailerStreams||[]).map(t=>t.ytId),...(x.trailers||[]).map(t=>t.source)])].filter(t=>/^[\w-]{6,20}$/.test(t||'')).slice(0,5)}
 const clean=x=>Object.fromEntries(Object.entries(x).filter(([k])=>k[0]!=='_'));
 
 /* ---------- similar movies: same director, same lead actors, same genre, same country ---------- */
@@ -313,10 +313,40 @@ const WHERE=[['JustWatch','https://www.justwatch.com/in/search?q='],['Netflix','
 function whereHTML(m){
   return WHERE.map(([n,u])=>`<a class="chip" href="${esc(u+encodeURIComponent(n==='YouTube'?`${m.title} ${m.year||''}`.trim():m.title))}" target="_blank" rel="noopener">${esc(n)}</a>`).join('');
 }
-function trailerModal(m){
-  const id=encodeURIComponent(m.trailer);
-  openModal(`<h2>${esc(m.title)}</h2><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Trailer"></iframe></div>
-    <div class="row" style="margin-top:12px"><a class="btn" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Open in YouTube</a><button class="btn" id="tc">Close</button></div>`,()=>{$('#tc').onclick=closeModal});
+// plays the first trailer that works: a video that errors, or runs over 10 minutes (a paid full movie), is skipped
+async function trailerModal(m){
+  if(!m.trailers&&m.imdb){try{const d=await getMeta(m.type||'movie',m.imdb);if(d&&d.trailers.length){m.trailers=d.trailers;m.trailer=d.trailers[0];if(!VIEW&&movie(m.id))save()}}catch(e){}}
+  const ids=[...new Set([...(m.trailers||[]),m.trailer].filter(Boolean))];
+  const q=encodeURIComponent(`${m.title} ${m.year||''} trailer`);
+  let i=0,f=null;
+  openModal(`<h2>${esc(m.title)}</h2><div class="yt" id="yt"></div><div class="muted" id="ytn" style="font-size:12px;margin-top:6px;min-height:15px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="tn"${ids.length>1?'':' style="display:none"'}>Next trailer</button><a class="btn" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Search YouTube</a></div>
+    <div class="row" style="margin-top:8px"><a class="btn" id="ty" target="_blank" rel="noopener">Open in YouTube</a><button class="btn" id="tc">Close</button></div>`,()=>{
+    const box=$('#yt'),note=$('#ytn');
+    const onMsg=e=>{
+      if(!document.contains(box)){window.removeEventListener('message',onMsg);return}
+      if(!f||e.source!==f.contentWindow)return;
+      let d;try{d=JSON.parse(e.data)}catch(x){return}
+      const info=d.info||{};
+      if(d.event==='onError'||(info.duration>600))skip();
+    };
+    window.addEventListener('message',onMsg);
+    const play=k=>{
+      i=k;const id=encodeURIComponent(ids[i]);
+      $('#ty').href='https://www.youtube.com/watch?v='+id;
+      note.textContent=ids.length>1?`Trailer ${i+1} of ${ids.length}`:'';
+      box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Trailer"></iframe>`;
+      f=box.firstChild;
+      f.onload=()=>{let n=0;const t=setInterval(()=>{if(++n>15||!document.contains(f))return clearInterval(t);f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*')},300)};
+    };
+    const skip=()=>{
+      if(i+1<ids.length){play(i+1);toast('That video was not a trailer, trying the next one')}
+      else{f=null;box.innerHTML='<div class="center muted" style="padding:60px 16px;font-size:14px">No trailer can play here. Try Search YouTube.</div>';note.textContent='';$('#tn').style.display='none'}
+    };
+    $('#tn').onclick=()=>play((i+1)%ids.length);
+    $('#tc').onclick=closeModal;
+    if(ids.length)play(0);else skip();
+  });
 }
 async function getMeta(type,id){
   const k=type+'/'+id;

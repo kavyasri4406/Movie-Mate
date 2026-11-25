@@ -64,6 +64,7 @@
   .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
   .lrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}.lrow::-webkit-scrollbar{display:none}
   .lrow .chip{padding:6px 12px}
+  .pres .pav{flex:none;width:46px;height:46px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font:700 18px Georgia,serif;color:var(--accent)}
   .pl{color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted)}
   .phead p{margin:0}
   .cardimg{display:block;width:62%;margin:6px auto 0;border-radius:14px;box-shadow:0 8px 30px #0008}
@@ -453,14 +454,14 @@ function render(){
   ({home:vHome,movies:vMovies,reviews:vReviews,stats:vStats,profile:vProfile})[tab]();
 }
 function openMovie(m){closeModal();page={type:'movie',id:m.id,prev:page};render()}
-function openPerson(name,seed){closeModal();page={type:'person',name,seed,prev:page};render()}
+function openPerson(name,seed,qid){closeModal();page={type:'person',name,seed,qid,prev:page};render()}
 function repaint(){const v=$('#view'),y=v.scrollTop;render();v.scrollTop=y}
 
 /* ---------- add a movie: search ---------- */
 let sKind='all';
 function addMovie(q=''){
   openModal(`<h2>Add a movie or show</h2>
-    <input id="sq" placeholder="Title, or an IMDb link" autocomplete="off" autocapitalize="none" enterkeyhint="search" value="${esc(q)}">
+    <input id="sq" placeholder="Title, actor, director or IMDb link" autocomplete="off" autocapitalize="none" enterkeyhint="search" value="${esc(q)}">
     <div class="seg" style="margin:10px 0 4px">${[['all','All'],['movie','Movies'],['series','TV shows']].map(([k,l])=>`<button data-k="${k}" class="${sKind===k?'on':''}">${l}</button>`).join('')}</div>
     <div id="sres"></div>
     <button class="btn" id="manual" style="margin-top:14px">Can’t find it? Add it by hand</button>`,()=>{
@@ -483,12 +484,36 @@ let searchSeq=0;
 async function runSearch(q){
   const el=$('#sres');if(!el)return;
   if(!q.trim())return showPopularIn(el);
-  const seq=++searchSeq;el.innerHTML='<div class="muted" style="padding:14px 0;font-size:13px">Searching…</div>';
-  let list;try{list=await searchAll(q,sKind)}catch(e){list=null}
-  if(seq!==searchSeq||!el.isConnected)return;
-  if(!list){el.innerHTML='<div class="empty">Could not reach the movie database. Check your internet and try again.</div>';return}
-  if(!list.length){el.innerHTML=`<div class="empty"><div class="big">🎬</div>Nothing found for “${esc(q)}”.<br>Check the spelling, try fewer words, or add it by hand below.</div>`;return}
-  el.innerHTML=resRows(list);bindRes(el,list);
+  const seq=++searchSeq;
+  el.innerHTML='<div id="spe"></div><div id="smv"><div class="muted" style="padding:14px 0;font-size:13px">Searching…</div></div>';
+  const fresh=()=>seq===searchSeq&&el.isConnected;
+  let people=[],titles;
+  const both=()=>{const h=$('#smv .sec');if(h)h.style.display=people.length?'':'none'};
+  if(!/tt\d{5,}/.test(q))searchPeople(q).then(list=>{if(!fresh()||!list.length)return;people=list;
+    $('#spe').innerHTML=`<div class="sec">People</div>${list.map((p,i)=>`<button class="res pres" data-pp="${i}"><span class="pav">${esc((p.name[0]||'?').toUpperCase())}</span><span style="min-width:0;flex:1"><b>${esc(p.name)}</b><span>${esc(p.desc)}</span></span><span class="muted">›</span></button>`).join('')}`;
+    $$('[data-pp]',$('#spe')).forEach(b=>b.onclick=()=>{const p=list[+b.dataset.pp];openPerson(p.name,null,p.id)});
+    both();if(titles&&!titles.length)$('#smv').innerHTML='';});
+  try{titles=await searchAll(q,sKind)}catch(e){titles=null}
+  if(!fresh())return;
+  const mv=$('#smv');
+  if(!titles){mv.innerHTML='<div class="empty">Could not reach the movie database. Check your internet and try again.</div>';return}
+  if(!titles.length){mv.innerHTML=people.length?'':`<div class="empty"><div class="big">🎬</div>Nothing found for “${esc(q)}”.<br>Check the spelling, try fewer words, or add it by hand below.</div>`;return}
+  mv.innerHTML=`<div class="sec">Movies &amp; shows</div>`+resRows(titles);bindRes(mv,titles);both();
+}
+// actors, directors and other film people, from Wikidata (free, no key)
+const PEOPLE_OCC='haswbstatement:P106=Q33999|P106=Q10800557|P106=Q2526255|P106=Q3455803|P106=Q28389|P106=Q2405480|P106=Q10798782|P106=Q3282637|P106=Q1053574';
+const peopleCache={};
+function searchPeople(q){
+  q=q.trim();const k=q.toLowerCase();if(q.length<3)return Promise.resolve([]);
+  if(!peopleCache[k])peopleCache[k]=(async()=>{
+    const W='https://www.wikidata.org/w/api.php?format=json&origin=*&';
+    const d=await (await fetch(W+'action=query&list=search&srlimit=4&srsearch='+encodeURIComponent(q+' '+PEOPLE_OCC))).json();
+    const ids=((d.query||{}).search||[]).map(x=>x.title).filter(t=>/^Q\d+$/.test(t));if(!ids.length)return [];
+    const e=(await (await fetch(W+'action=wbgetentities&props=labels|descriptions&languages=en|mul|en-gb&ids='+ids.join('|'))).json()).entities||{};
+    const pick=o=>o&&((o.en||o.mul||o['en-gb']||{}).value)||'';
+    return ids.map(id=>({id,name:pick(e[id]&&e[id].labels),desc:pick(e[id]&&e[id].descriptions)})).filter(p=>p.name).slice(0,3);
+  })().catch(()=>{delete peopleCache[k];return []});
+  return peopleCache[k];
 }
 const typeB=m=>m.type==='series'?'<span class="typeb">TV</span>':'';
 function resRows(list){
@@ -797,22 +822,27 @@ function vMovie(){
 }
 /* ---------- an actor's or director's page ---------- */
 const people=(names,ro)=>names.filter(Boolean).map(n=>ro?esc(n):`<button class="pl" data-p="${esc(n)}">${esc(n)}</button>`).join(', ');
-const inMovie=(m,name)=>String(m.director||'').split(', ').includes(name)||(m.cast||[]).includes(name);
+const inMovie=(m,name)=>{const k=nameKey(name);return String(m.director||'').split(', ').some(n=>nameKey(n)===k)||(m.cast||[]).some(c=>nameKey(c)===k)};
 // a person's films: Wikidata lists them by IMDb id (starting from the movie you came from, so the right
 // person is found even for common names); the movie search is a backup. Cinemeta then gives the details.
 const nameKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
-async function wikidataFilms(name,seed){
+async function wikidataFilms(name,seed,qid){
+  if(/^Q\d+$/.test(qid||'')){   // straight from the person (search)
+    const q=`SELECT DISTINCT ?imdb WHERE { ?f (wdt:P161|wdt:P57) wd:${qid} ; wdt:P345 ?imdb . FILTER(STRSTARTS(?imdb,"tt")) }`;
+    try{const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});
+      if(!r.ok)return [];return [...new Set((await r.json()).results.bindings.map(b=>b.imdb.value))]}catch(e){return []}
+  }
   if(!/^tt\d+$/.test(seed||''))return [];
   const q=`SELECT DISTINCT ?imdb ?l WHERE { ?seed wdt:P345 "${seed}" . ?seed (wdt:P161|wdt:P57) ?p . ?p rdfs:label ?l . FILTER(LANG(?l)="en") ?f (wdt:P161|wdt:P57) ?p ; wdt:P345 ?imdb . FILTER(STRSTARTS(?imdb,"tt")) }`;
   try{const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});
     if(!r.ok)return [];const d=await r.json(),k=nameKey(name);
     return [...new Set(d.results.bindings.filter(b=>nameKey(b.l.value)===k).map(b=>b.imdb.value))]}catch(e){return []}
 }
-function personFilms(name,seed){
-  const k='person/'+name+'/'+(seed||'');
+function personFilms(name,seed,qid){
+  const k='person/'+name+'/'+(seed||'')+'/'+(qid||'');
   if(!metaCache[k])metaCache[k]=(async()=>{
     const y=+thisYear(),low=name.toLowerCase();
-    const [wd,found]=await Promise.all([wikidataFilms(name,seed),Promise.all(['movie','series'].map(t=>cine(`catalog/${t}/top/search=${encodeURIComponent(name)}.json`).then(j=>(j.metas||[]).map(x=>norm(x,t))).catch(()=>[])))]);
+    const [wd,found]=await Promise.all([wikidataFilms(name,seed,qid),Promise.all(['movie','series'].map(t=>cine(`catalog/${t}/top/search=${encodeURIComponent(name)}.json`).then(j=>(j.metas||[]).map(x=>norm(x,t))).catch(()=>[])))]);
     const ids=new Map();
     wd.forEach(id=>ids.set(id,null));
     found.flat().filter(x=>x.imdb&&!/^untitled\b/i.test(x.title)&&!x.title.toLowerCase().includes(low)).forEach(x=>{if(!ids.has(x.imdb))ids.set(x.imdb,x)});
@@ -831,7 +861,7 @@ function personFilms(name,seed){
 }
 function vPerson(){
   const v=$('#view'),name=page.name;
-  const mine=S.movies.filter(m=>inMovie(m,name)),seen=mine.filter(m=>timesWatched(m)),dir=mine.filter(m=>String(m.director||'').split(', ').includes(name));
+  const mine=S.movies.filter(m=>inMovie(m,name)),seen=mine.filter(m=>timesWatched(m)),dir=mine.filter(m=>String(m.director||'').split(', ').some(n=>nameKey(n)===nameKey(name)));
   const rated=seen.filter(m=>m.rating),avg=rated.length?(rated.reduce((a,m)=>a+m.rating,0)/rated.length).toFixed(1):'';
   v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1>${esc(name)}</h1><span></span></div>
     <p class="muted" style="font-size:13px;margin:-4px 0 12px">${mine.length?[plural(seen.length,'film')+' watched',dir.length?`director of ${dir.length} in your list`:'',avg?`your average ${avg}★`:''].filter(Boolean).join(' · '):'None of their films are in your list yet.'}</p>
@@ -839,7 +869,7 @@ function vPerson(){
     <div class="sec">Their films</div><div class="grid" id="pf"><div class="muted" style="font-size:13px;grid-column:1/-1">Finding their films…</div></div>`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   bindCells(v);
-  personFilms(name,page.seed).then(list=>{const el=$('#pf');if(!el||!page||page.name!==name)return;
+  personFilms(name,page.seed,page.qid).then(list=>{const el=$('#pf');if(!el||!page||page.name!==name)return;
     list=list.filter(x=>!mine.some(m=>m.imdb===x.imdb));
     if(!list.length){el.outerHTML=`<div class="muted" style="font-size:13px">${mine.length?'No other films found.':'No films found for this name.'}</div>`;return}
     el.innerHTML=list.slice(0,60).map((m,i)=>`<button class="cell" data-xi="${i}">${postHTML(m)}<b>${esc(m.title)}</b><small>${esc(m.year||'Coming')}</small></button>`).join('');

@@ -64,6 +64,9 @@
   .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
   .lrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}.lrow::-webkit-scrollbar{display:none}
   .lrow .chip{padding:6px 12px}
+  .lin{flex:none;display:flex;gap:4px;align-items:center}
+  .lin input{width:118px;padding:6px 10px;font-size:13px;border-radius:999px}
+  .lin button{padding:6px 12px;border-radius:999px;background:var(--accent);color:var(--accentfg);font:600 13px system-ui,sans-serif}
   .chip em{font-style:normal;opacity:.6;margin-left:4px;font-family:system-ui;font-size:11px}
   .seg{display:flex;background:var(--card);border-radius:999px;padding:3px;margin-bottom:14px}
   .seg button{flex:1;padding:8px 4px;font-size:13px;border-radius:999px;color:var(--muted)}
@@ -538,9 +541,20 @@ const langOrder=()=>[...new Set([...topCounts(allWatches().map(w=>w.lang),99).ma
 function langPicker(el,get,set){
   const paint=()=>{const cur=get(),list=langOrder();if(cur&&!list.includes(cur))list.unshift(cur);
     el.innerHTML=list.map(l=>`<button type="button" class="chip${l===cur?' on':''}" data-lg="${esc(l)}">${esc(l)}</button>`).join('')+`<button type="button" class="chip" data-lg="+">＋ Other</button>`;
-    $$('[data-lg]',el).forEach(b=>b.onclick=()=>{let l=b.dataset.lg;
-      if(l==='+'){l=(prompt('Which language did you watch it in?')||'').trim();if(!l)return;l=l[0].toUpperCase()+l.slice(1)}
-      set(l===get()?'':l);paint()})};
+    $$('[data-lg]',el).forEach(b=>b.onclick=()=>{const l=b.dataset.lg;
+      if(l==='+')return other(b);
+      set(l===get()?'':l);paint()});
+    const on=el.querySelector('.chip.on');el.scrollLeft=on?Math.max(0,on.offsetLeft-el.offsetLeft-8):0};
+  // "+ Other" turns into a small text box right in the row
+  const other=b=>{
+    b.outerHTML=`<span class="lin"><input placeholder="Language" maxlength="24" autocomplete="off" aria-label="Other language"><button type="button">Add</button></span>`;
+    const box=el.querySelector('.lin'),inp=box.querySelector('input');
+    const done=()=>{let l=inp.value.trim().replace(/\s+/g,' ');if(!l)return paint();l=l[0].toUpperCase()+l.slice(1);set(l);paint()};
+    box.querySelector('button').onclick=done;
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();done()}else if(e.key==='Escape')paint()};
+    inp.onblur=()=>setTimeout(()=>{if(el.contains(inp)&&!inp.value.trim())paint()},150);
+    inp.focus();box.scrollIntoView({block:'nearest',inline:'end'});
+  };
   paint();
 }
 function watchedModal(m,again){

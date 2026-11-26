@@ -64,6 +64,11 @@
   .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
   .lrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}.lrow::-webkit-scrollbar{display:none}
   .lrow .chip{padding:6px 12px}
+  .cell.dim .post,.cell.dim .ph{opacity:.4}
+  .cell .add{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accentfg);display:grid;place-items:center;font:700 16px/1 system-ui}
+  .box h3 small{font:13px system-ui,sans-serif;color:var(--muted)}
+  .rv mark{background:#f2b63233;color:inherit;border-radius:3px;padding:0 2px}
+  .ftag{display:inline-block;margin-right:4px}
   .pres .pav{flex:none;width:46px;height:46px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font:700 18px Georgia,serif;color:var(--accent)}
   .pl{color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted)}
   .phead p{margin:0}
@@ -217,10 +222,10 @@
 /* ---------- state ---------- */
 const KEY='movieshelf-v1', AKEY='movieshelf-auth', GKEY='movieshelf-guest', LKEY='movieshelf-lastuser';
 const SHARE_ID=new URLSearchParams(location.search).get('u'), VIEW=!!SHARE_ID;   // a shared page opens read-only
-const EMPTY=()=>({movies:[],log:[],notes:[],lists:[],goal:0,theme:'cinema',name:''});
+const EMPTY=()=>({movies:[],log:[],notes:[],lists:[],colls:{},goal:0,theme:'cinema',name:''});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||EMPTY();
-let tab='home', page=null, mFilter='watchlist', mSort='added', mQuery='', revView='reviews', revLang='', statView='overview', calM=new Date(), wrapYear=new Date().getFullYear();
+let tab='home', page=null, mFilter='watchlist', mSort='added', mQuery='', revView='reviews', revLang='', revFeel='', fLang='', fDec='', fLen='', statView='overview', calM=new Date(), wrapYear=new Date().getFullYear();
 const $=s=>document.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -427,7 +432,7 @@ function newMovie(meta,status){
 function ensure(){
   S=Object.assign(EMPTY(),S||{});
   S.movies.forEach(m=>{m.watches=m.watches||[];m.cast=m.cast||[];m.genres=m.genres||[]});
-  S.lists=S.lists||[];applyAppTheme();
+  S.lists=S.lists||[];S.colls=S.colls||{};applyAppTheme();
 }
 
 /* ---------- modal ---------- */
@@ -709,28 +714,35 @@ function pickMovieModal(cb){
 }
 
 /* ---------- movies tab ---------- */
+function baseList(){
+  return mFilter==='liked'?S.movies.filter(m=>m.liked):mFilter==='all'?S.movies.slice():STATUS[mFilter]?S.movies.filter(m=>m.status===mFilter):(()=>{const l=S.lists.find(x=>x.id===mFilter);return l?l.movies.map(movie).filter(Boolean):[]})();
+}
 function filtered(){
   const q=normT(mQuery);
-  let list=mFilter==='liked'?S.movies.filter(m=>m.liked):mFilter==='all'?S.movies.slice():STATUS[mFilter]?S.movies.filter(m=>m.status===mFilter):(()=>{const l=S.lists.find(x=>x.id===mFilter);return l?l.movies.map(movie).filter(Boolean):[]})();
+  let list=baseList().filter(m=>passF(m));
   if(q)list=list.filter(m=>normT([m.title,m.director,m.cast.join(' '),m.genres.join(' '),m.year].join(' ')).includes(q));
   const s={added:(a,b)=>String(b.added).localeCompare(String(a.added)),title:(a,b)=>a.title.localeCompare(b.title),year:(a,b)=>String(b.year).localeCompare(String(a.year)),rating:(a,b)=>(b.rating||0)-(a.rating||0),watched:(a,b)=>String(b.watched||'').localeCompare(String(a.watched||''))}[mSort];
   return s&&mSort!=='added'?list.sort(s):list;
 }
 function vMovies(){
   const v=$('#view'),n=k=>k==='liked'?S.movies.filter(m=>m.liked).length:k==='all'?S.movies.length:S.movies.filter(m=>m.status===k).length;
-  if(mFilter!=='all'&&!STATUS[mFilter]&&mFilter!=='liked'&&!S.lists.some(l=>l.id===mFilter))mFilter='watchlist';
+  if(mFilter!=='all'&&mFilter!=='colls'&&!STATUS[mFilter]&&mFilter!=='liked'&&!S.lists.some(l=>l.id===mFilter))mFilter='watchlist';
+  enrichLibrary();
+  const nColl=new Set(S.movies.map(m=>m.coll).filter(k=>k&&S.colls[k])).size,CO=mFilter==='colls';
   const chips=[['watchlist','Future watch'],['watching','Watching'],['watched','Watched'],['liked','♥ Liked'],['all','All']];
   const lst=S.lists.find(l=>l.id===mFilter);
   v.innerHTML=`<div class="bighead"><h1>Movies</h1></div>
-    <div class="chips">${chips.map(([k,l])=>`<button class="chip${mFilter===k?' on':''}" data-f="${k}">${l}<em>${n(k)}</em></button>`).join('')}${S.lists.map(l=>`<button class="chip${mFilter===l.id?' on':''}" data-f="${l.id}">${esc(l.name)}<em>${l.movies.length}</em></button>`).join('')}<button class="chip" id="nl">＋ List</button></div>
-    <div class="tools"><input id="mq" placeholder="Search your movies, cast, genre…" value="${esc(mQuery)}" autocomplete="off"><select id="ms">${[['added','Newest'],['watched','Last watched'],['rating','Rating'],['year','Year'],['title','A–Z']].map(([k,l])=>`<option value="${k}" ${mSort===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="chips">${chips.map(([k,l])=>`<button class="chip${mFilter===k?' on':''}" data-f="${k}">${l}<em>${n(k)}</em></button>`).join('')}<button class="chip${CO?' on':''}" data-f="colls">Collections<em>${nColl}</em></button>${S.lists.map(l=>`<button class="chip${mFilter===l.id?' on':''}" data-f="${l.id}">${esc(l.name)}<em>${l.movies.length}</em></button>`).join('')}<button class="chip" id="nl">＋ List</button></div>
+    ${CO?'':`<div class="chips" style="margin-top:-4px">${Object.keys(FILTERS).map(k=>`<button class="chip${fVal(k)?' on':''}" data-fl="${k}">${fVal(k)?`${esc(fVal(k))} ✕`:`${FILTERS[k][0]} ▾`}</button>`).join('')}</div>`}
+    <div class="tools"${CO?' style="display:none"':''}><input id="mq" placeholder="Search your movies, cast, genre…" value="${esc(mQuery)}" autocomplete="off"><select id="ms">${[['added','Newest'],['watched','Last watched'],['rating','Rating'],['year','Year'],['title','A–Z']].map(([k,l])=>`<option value="${k}" ${mSort===k?'selected':''}>${l}</option>`).join('')}</select></div>
     ${lst?`<div class="row" style="margin-bottom:12px"><button class="btn sm" id="lr">Rename list</button><button class="btn sm r" id="ld">Delete list</button></div>`:''}
     <div id="mg"></div>`;
-  const paint=()=>{const list=filtered(),el=$('#mg');
-    el.innerHTML=list.length?`<div class="grid">${list.map(cellHTML).join('')}</div>`:`<div class="empty"><div class="big">🍿</div>${mQuery?'No movies match that search.':mFilter==='watchlist'?'Your Future watch list is empty.<br>Tap + to find movies to watch later.':mFilter==='liked'?'Tap the heart on a movie to add it here.':lst?'This list is empty. Open a movie and add it to this list.':'Nothing here yet. Tap + to add a movie.'}</div>`;
+  const paint=()=>{const el=$('#mg');if(CO)return vCollections(el);const list=filtered(),anyF=fLang||fDec||fLen;
+    el.innerHTML=list.length?`<div class="grid">${list.map(cellHTML).join('')}</div>`:`<div class="empty"><div class="big">🍿</div>${mQuery||anyF?'No movies match.'+(anyF?'<br>Tap a filter above to clear it.':''):mFilter==='watchlist'?'Your Future watch list is empty.<br>Tap + to find movies to watch later.':mFilter==='liked'?'Tap the heart on a movie to add it here.':lst?'This list is empty. Open a movie and add it to this list.':'Nothing here yet. Tap + to add a movie.'}</div>`;
     bindCells(el)};
   paint();
   $$('[data-f]',v).forEach(b=>b.onclick=()=>{mFilter=b.dataset.f;vMovies()});
+  $$('[data-fl]',v).forEach(b=>b.onclick=()=>{const k=b.dataset.fl;if(fVal(k)){setF(k,'');vMovies()}else filterModal(k)});
   $('#mq').oninput=e=>{mQuery=e.target.value;paint()};
   $('#ms').onchange=e=>{mSort=e.target.value;paint()};
   $('#nl').onclick=()=>listModal();
@@ -788,12 +800,15 @@ function vMovie(){
       ${m.imdb&&/^tt/.test(m.imdb)?`<a class="btn sm" style="margin-top:12px" href="https://www.imdb.com/title/${esc(m.imdb)}/" target="_blank" rel="noopener">Open on IMDb</a>`:''}</div>
     ${RO?'':`<div class="box"><h3>Lists<button id="nl2">＋ New list</button></h3><div class="lchips">${S.lists.length?S.lists.map(l=>`<button class="chip${l.movies.includes(m.id)?' on':''}" data-l="${l.id}">${esc(l.name)}</button>`).join(''):'<span class="muted" style="font-size:13px">Make lists like “Comfort movies” or “Watch with friends”.</span>'}</div></div>
     <div class="box"><h3>Notes<button id="an">＋ Add note</button></h3>${notesFor(m).map(n=>`<button class="note" data-n="${n.id}" style="padding:10px 0"><p style="font-size:15px">${esc(n.text)}</p><small>${nice(n.date)}</small></button>`).join('')||'<span class="muted" style="font-size:13px">Favourite lines, scenes, who you watched it with…</span>'}</div>
+    ${collOf(m)?`<div class="box"><h3>${esc(collOf(m).name)}<small>${collSeen(collOf(m))} of ${collOf(m).members.length} watched</small></h3><div class="hrow" id="crow"></div></div>`:''}
     ${m.imdb?`<div class="box"><h3>More like this</h3><div class="hrow" id="sim"><div class="muted" style="font-size:13px">Finding similar movies…</div></div></div>`:''}`}`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   if($('#trl'))$('#trl').onclick=()=>trailerModal(m);
   if(RO)return;
   $$('[data-p]',v).forEach(b=>b.onclick=()=>openPerson(b.dataset.p,m.imdb));
   if($('#shr'))$('#shr').onclick=()=>shareReview(m);
+  if(collOf(m))collRow($('#crow'),collOf(m),m.id);
+  if(m._wd!==1)enrichLibrary();
   if(m.imdb)filled.then(()=>similarTo(m)).then(l=>{if(page&&page.id===m.id)extRow($('#sim'),l,'No similar movies found.')});
   $('#pm').onclick=()=>openModal(`<h2>${esc(m.title)}</h2><div class="stack"><button class="btn" id="ed">${ic(I.pen,17)} Edit details</button><button class="btn" id="lg">${ic(I.clock,17)} Log watching time</button><button class="btn r" id="rm">${ic(I.trash,17)} Remove from my movies</button></div>`,()=>{
     $('#ed').onclick=()=>editModal(m);$('#lg').onclick=()=>logTimeModal(m);
@@ -964,6 +979,101 @@ function showCard(c,title){
     });
   },'image/png');
 }
+/* ---------- from Wikidata: each movie's original language and its collection (film series or sequels) ---------- */
+let wdBusy=false;
+const sparql=q=>fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}}).then(r=>r.ok?r.json():Promise.reject(new Error('wikidata'))).then(d=>d.results.bindings);
+// "Baahubali: The Beginning" + "Baahubali 2: The Conclusion" -> "Baahubali"
+function collName(members){
+  const words=members.map(x=>String(x.title||'').split(/\s+/));let n=0;
+  while(words[0][n]&&words.every(w=>w[n]&&w[n].replace(/[:\-–]+$/,'').toLowerCase()===words[0][n].replace(/[:\-–]+$/,'').toLowerCase()))n++;
+  const name=words[0].slice(0,n).join(' ').replace(/[\s:\-–]+$/,'').replace(/\s+\d+$/,'');
+  return name.length>1?name:`${members[0].title} films`;
+}
+async function enrichLibrary(){
+  if(wdBusy||VIEW)return;
+  const todo=S.movies.filter(m=>/^tt\d+$/.test(m.imdb||'')&&m._wd!==1).slice(0,60);if(!todo.length)return;
+  wdBusy=true;let ok=false;
+  try{
+    const vals=todo.map(m=>`"${m.imdb}"`).join(' ');
+    const [langs,groups]=await Promise.all([
+      sparql(`SELECT ?imdb ?lLabel WHERE { VALUES ?imdb { ${vals} } ?f wdt:P345 ?imdb ; wdt:P364 ?l . SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }`),
+      sparql(`SELECT ?imdb ?s ?sLabel ?mImdb ?mLabel ?d WHERE { VALUES ?imdb { ${vals} } ?f wdt:P345 ?imdb .
+        { ?f wdt:P179 ?s . ?s wdt:P31/wdt:P279* wd:Q24856 . ?m wdt:P179 ?s . } UNION { ?f (wdt:P155|wdt:P156)+ ?m . } UNION { ?m (wdt:P155|wdt:P156)+ ?f . }
+        ?m wdt:P345 ?mImdb . FILTER(STRSTARTS(?mImdb,"tt")) OPTIONAL { ?m wdt:P577 ?d }
+        SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }`)]);
+    const L={};langs.forEach(b=>{const a=L[b.imdb.value]=L[b.imdb.value]||[];if(!a.includes(b.lLabel.value))a.push(b.lLabel.value)});
+    const G={};
+    groups.forEach(b=>{const g=G[b.imdb.value]=G[b.imdb.value]||{series:{},chain:new Map()};
+      const mem=[b.mImdb.value,b.mLabel?b.mLabel.value:'',b.d?+b.d.value.slice(0,4)||0:0];
+      const tgt=b.s?(g.series[b.s.value]=g.series[b.s.value]||{name:b.sLabel?b.sLabel.value:'',m:new Map()}).m:g.chain;
+      const o=tgt.get(mem[0]);if(!o||(mem[2]&&(!o[2]||mem[2]<o[2])))tgt.set(mem[0],mem)});
+    todo.forEach(m=>{
+      if(L[m.imdb])m.olangs=L[m.imdb];
+      const g=G[m.imdb];let best=null;
+      if(g){Object.entries(g.series).forEach(([q,x])=>{if(x.m.size>=2&&x.m.size<=40&&(!best||x.m.size<best.m.size))best={key:q.split('/').pop(),name:x.name,m:x.m}});
+        if(!best&&g.chain.size)best={key:'c'+[...g.chain.keys(),m.imdb].sort()[0],name:'',m:g.chain}}
+      if(best){if(!best.m.has(m.imdb))best.m.set(m.imdb,[m.imdb,m.title,+m.year||0]);
+        const members=[...best.m.values()].map(([imdb,title,year])=>({imdb,title,year})).sort((a,b)=>(a.year||9999)-(b.year||9999));
+        if(members.length>=2&&members.length<=40){S.colls[best.key]={name:best.name&&!/film series$/i.test(best.name)?best.name:collName(members),members};m.coll=best.key}}
+      m._wd=1});
+    save();ok=true;
+  }catch(e){}finally{wdBusy=false}
+  if(ok){if((tab==='movies'&&!page)||(page&&page.type==='movie'))repaint();if(S.movies.some(m=>/^tt\d+$/.test(m.imdb||'')&&m._wd!==1))setTimeout(enrichLibrary,300)}
+}
+const collOf=m=>m&&m.coll&&S.colls[m.coll];
+const collSeen=c=>c.members.filter(x=>{const m=byImdb(x.imdb);return m&&timesWatched(m)}).length;
+function collRow(el,c,curId){
+  if(!el)return;
+  el.innerHTML=c.members.map((x,i)=>{const mine=byImdb(x.imdb),post={title:x.title,poster:`https://images.metahub.space/poster/small/${x.imdb}/img`};
+    if(mine)return `<button class="cell${mine.id===curId?' cur':''}" data-ci="${i}">${postHTML(mine.poster?mine:post)}${timesWatched(mine)?`<span class="badge" style="color:var(--gold)">${ic(I.check,14)}</span>`:''}<b>${esc(mine.title)}</b><small>${mine.id===curId?'This movie':esc(mine.year||x.year||'')}</small></button>`;
+    return `<button class="cell dim" data-ci="${i}">${postHTML(post)}<span class="add">+</span><b>${esc(x.title)}</b><small>${esc(x.year||'')}</small></button>`}).join('');
+  $$('[data-ci]',el).forEach(b=>b.onclick=async()=>{const x=c.members[+b.dataset.ci],mine=byImdb(x.imdb);
+    if(mine)return mine.id===curId?null:openMovie(mine);
+    let d=null;for(const t of ['movie','series']){try{d=await getMeta(t,x.imdb)}catch(e){}if(d&&d.title)break}
+    d&&d.title?movieSheet(d):toast('Could not load that movie')});
+}
+function vCollections(el){
+  const keys=[...new Set(S.movies.map(m=>m.coll).filter(k=>k&&S.colls[k]))];
+  const list=keys.map(k=>S.colls[k]).sort((a,b)=>(collSeen(a)===a.members.length)-(collSeen(b)===b.members.length)||a.name.localeCompare(b.name));
+  const busy=S.movies.some(m=>/^tt\d+$/.test(m.imdb||'')&&m._wd!==1);
+  el.innerHTML=list.length?list.map((c,i)=>`<div class="box"><h3>${esc(c.name)}<small>${collSeen(c)} of ${c.members.length} watched</small></h3><div class="hrow" data-cr="${i}"></div></div>`).join('')+(busy?'<div class="muted" style="font-size:13px">Checking more of your movies…</div>':'')
+    :`<div class="empty"><div class="big">🎞️</div>${busy?'Looking for series and sequels in your movies…':'No collections yet. When you add a movie that has sequels or is part of a series (like Baahubali or KGF), it shows up here.'}</div>`;
+  list.forEach((c,i)=>collRow(el.querySelector(`[data-cr="${i}"]`),c));
+}
+
+/* ---------- Movies tab filters: language, decade, length ---------- */
+const langsOf=m=>[...new Set([m.lang,...(m.watches||[]).map(w=>w.lang),...(m.olangs||[])].filter(Boolean))];
+const decadeOf=m=>{const y=+m.year;return !y?'':y<1990?'Before 1990':`${Math.floor(y/10)*10}s`};
+const lengthOf=m=>m.type==='series'||!m.runtime?'':m.runtime<120?'Under 2 h':m.runtime<=180?'2–3 h':'Over 3 h';
+const FILTERS={lang:['Language',m=>langsOf(m)],dec:['Year',m=>[decadeOf(m)].filter(Boolean)],len:['Length',m=>[lengthOf(m)].filter(Boolean)]};
+const fVal=k=>({lang:fLang,dec:fDec,len:fLen})[k];
+function setF(k,v){if(k==='lang')fLang=v;else if(k==='dec')fDec=v;else fLen=v}
+const passF=(m,skip)=>Object.keys(FILTERS).every(k=>k===skip||!fVal(k)||FILTERS[k][1](m).includes(fVal(k)));
+function filterModal(k){
+  const base=baseList().filter(m=>passF(m,k)),c={};base.forEach(m=>FILTERS[k][1](m).forEach(v=>c[v]=(c[v]||0)+1));
+  const order=k==='len'?['Under 2 h','2–3 h','Over 3 h']:k==='dec'?Object.keys(c).sort((a,b)=>(parseInt(b)||0)-(parseInt(a)||0)):Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  openModal(`<h2>${FILTERS[k][0]}</h2>${order.filter(v=>c[v]).length?`<div class="lchips">${order.filter(v=>c[v]).map(v=>`<button class="chip${fVal(k)===v?' on':''}" data-o="${esc(v)}">${esc(v)} <em>${c[v]}</em></button>`).join('')}</div>`:`<p class="muted">${k==='lang'?'No languages known yet. Languages come from the film itself, and from “Watched in” when you mark a movie watched.':'Nothing to filter here.'}</p>`}
+    <div class="row" style="margin-top:16px">${fVal(k)?'<button class="btn" id="fx">Clear</button>':''}<button class="btn" id="fc">Close</button></div>`,()=>{
+    $$('[data-o]',$('#modal')).forEach(b=>b.onclick=()=>{setF(k,b.dataset.o);closeModal();vMovies()});
+    if($('#fx'))$('#fx').onclick=()=>{setF(k,'');closeModal();vMovies()};
+    $('#fc').onclick=closeModal});
+}
+
+/* ---------- Reviews: search by feeling ---------- */
+const FEELS=[['Funny','😂',['funn','hilar','laugh','lol','comed','comic','humo','joke'],'😂🤣'],
+  ['Emotional','🥲',['cried','cry','crying','tear','emotional','touching','moving','heartfelt','heart','sad'],'🥲😢😭'],
+  ['Thrilling','😱',['thrill','suspense','twist','gripping','edge of','intense','scary','horror','creepy','chill'],'😱'],
+  ['Mass','🔥',['mass','goosebump','whistle','elevation','bgm','interval','fight','action'],'🔥'],
+  ['Romantic','💕',['love story','romant','romance','chemistry','couple','cute'],'💕❤️'],
+  ['Mind-blowing','🤯',['mind blow','mindblow','mind-blow','masterpiece','brilliant','genius','amazing','wow','epic','outstanding','classic'],'🤯'],
+  ['Boring','😴',['boring','bored','slow','drag','lag','sleep','waste','meh','average'],'😴']];
+const feelRe=f=>new RegExp(`\\b(?:${f[2].map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/[ -]/g,'[\\s-]?')).join('|')})\\w*|[${f[3]}]`,'giu');
+function markText(text,res){
+  let h=esc(text||'');
+  res.filter(Boolean).forEach(re=>{h=h.replace(re,x=>`<mark>${x}</mark>`)});
+  return h;
+}
+
 const notesFor=m=>S.notes.filter(n=>n.mid===m.id).sort((a,b)=>b.date.localeCompare(a.date));
 
 /* ---------- reviews and notes ---------- */
@@ -971,14 +1081,19 @@ function vReviews(){
   const v=$('#view');
   const all0=S.movies.flatMap(m=>[...(m.status==='watched'||m.review?[{m,date:m.watched||m.added,rating:m.rating,review:m.review,lang:m.lang,cur:1}]:[]),...m.watches.map(w=>({m,...w}))]).filter(r=>r.review||r.rating).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const used=topCounts(all0.map(r=>r.lang),99).map(x=>x[0]);if(revLang&&!used.includes(revLang))revLang='';
-  const all=all0.filter(r=>!revLang||r.lang===revLang);
+  const byLang=all0.filter(r=>!revLang||r.lang===revLang);
+  const feels=FEELS.map(f=>[f,byLang.filter(r=>r.review&&feelRe(f).test(r.review)).length]).filter(x=>x[1]);
+  if(revFeel&&!feels.some(([f])=>f[0]===revFeel))revFeel='';
+  const fe=FEELS.find(f=>f[0]===revFeel),all=fe?byLang.filter(r=>r.review&&feelRe(fe).test(r.review)):byLang;
   v.innerHTML=`<div class="bighead"><h1>${revView==='reviews'?'Reviews':'Notes'}</h1>${revView==='notes'?`<button class="btn sm y" id="nn">＋ Note</button>`:`<button class="btn sm y" id="wr">＋ Review</button>`}</div>
     <div class="seg"><button data-r="reviews" class="${revView==='reviews'?'on':''}">Reviews · ${all.length}</button><button data-r="notes" class="${revView==='notes'?'on':''}">Notes · ${S.notes.length}</button></div>
     ${revView==='reviews'&&used.length?`<div class="chips"><button class="chip${revLang?'':' on'}" data-rl="">All languages</button>${used.map(l=>`<button class="chip${l===revLang?' on':''}" data-rl="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''}
-    <div class="tools"><input id="rq" placeholder="Search ${revView}…" autocomplete="off"></div><div id="rl"></div>`;
+    ${revView==='reviews'&&feels.length?`<div class="chips">${feels.map(([f,n])=>`<button class="chip${f[0]===revFeel?' on':''}" data-fe="${f[0]}">${f[1]} ${f[0]}<em>${n}</em></button>`).join('')}</div>`:''}
+    <div class="tools"><input id="rq" placeholder="${revView==='reviews'?'Search reviews: a word, a feeling…':'Search notes…'}" autocomplete="off"></div><div id="rl"></div>`;
   const paint=()=>{const q=normT($('#rq').value),el=$('#rl');
+    const raw=$('#rq').value.trim(),qre=raw.length>1?new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'):null;
     if(revView==='reviews'){const list=all.filter(r=>!q||normT(r.m.title+' '+r.review).includes(q));
-      el.innerHTML=list.length?list.map(r=>`<button class="rv" data-m="${r.m.id}"><span class="c">${postHTML(r.m)}</span><span style="min-width:0;flex:1"><b>${esc(r.m.title)} <small style="display:inline">${esc(r.m.year||'')}</small></b><small>${starsTxt(r.rating)} ${r.m.liked&&r.cur?'<span class="heart">♥</span>':''} ${r.cur?'':'· earlier watch'} · ${nice(r.date)}${r.lang?` · ${esc(r.lang)}`:''}</small>${r.review?`<p>${esc(r.review)}</p>`:''}</span></button>`).join('')
+      el.innerHTML=list.length?list.map(r=>`<button class="rv" data-m="${r.m.id}"><span class="c">${postHTML(r.m)}</span><span style="min-width:0;flex:1"><b>${esc(r.m.title)} <small style="display:inline">${esc(r.m.year||'')}</small></b><small>${starsTxt(r.rating)} ${r.m.liked&&r.cur?'<span class="heart">♥</span>':''} ${r.cur?'':'· earlier watch'} · ${nice(r.date)}${r.lang?` · ${esc(r.lang)}`:''}</small>${r.review?`<p>${markText(r.review,[fe&&feelRe(fe),qre])}</p>`:''}</span></button>`).join('')
         :`<div class="empty"><div class="big">✍️</div>${q?'No reviews match.':'No reviews yet. Mark a movie as watched and write what you thought.'}</div>`;
       bindCells(el)}
     else{const list=S.notes.filter(n=>!q||normT(n.text+' '+((movie(n.mid)||{}).title||'')).includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -988,6 +1103,7 @@ function vReviews(){
   paint();$('#rq').oninput=paint;
   $$('[data-r]',v).forEach(b=>b.onclick=()=>{revView=b.dataset.r;vReviews()});
   $$('[data-rl]',v).forEach(b=>b.onclick=()=>{revLang=b.dataset.rl;vReviews()});
+  $$('[data-fe]',v).forEach(b=>b.onclick=()=>{revFeel=revFeel===b.dataset.fe?'':b.dataset.fe;vReviews()});
   if($('#nn'))$('#nn').onclick=()=>noteModal();
   if($('#wr'))$('#wr').onclick=()=>pickMovieModal(m=>m.status==='watched'?openMovie(m):watchedModal(m));
 }

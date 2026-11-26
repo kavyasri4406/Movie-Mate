@@ -40,6 +40,15 @@ that fails, `server.py` passes the request on (`/api/cine`). If a film is missin
   picture for a WhatsApp status or Instagram story. Posters come through `server.py`
   (`/api/img`, which only fetches from images.metahub.space) so the picture can include them.
 
+## Collections, filters and feelings
+
+- **Movies → Collections** groups film series and sequels (Baahubali, K.G.F, Enola Holmes…), with
+  "1 of 3 watched" and the parts you haven't added yet. A movie's page shows its collection too.
+- **Language, Year and Length** filters in the Movies tab. A movie's language is the film's own
+  language (from Wikidata) plus any "Watched in" language you picked.
+- **Reviews** has feeling buttons (😂 Funny, 🥲 Emotional, 🔥 Mass, 🤯 Mind-blowing, 😴 Boring…) that
+  find reviews using those words and highlight them.
+
 ## Deploy (free): Render + Neon
 
 1. Put this folder in a GitHub repository. `data/` and `.env*` are in `.gitignore`.

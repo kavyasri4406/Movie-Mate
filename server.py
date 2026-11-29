@@ -10,7 +10,7 @@ Movie data comes from Cinemeta (free, no key). The browser calls it directly; /a
 for browsers or networks that cannot reach it.
 Needs only the Python standard library.
 """
-import functools, hashlib, hmac, json, os, re, secrets, socket, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request
+import functools, hashlib, hmac, http.client, json, os, re, secrets, socket, sqlite3, ssl, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -76,21 +76,49 @@ class NeonConn:
     def close(self):
         pass
 
+    # one kept-open HTTPS connection per thread: a new TLS handshake for every query made logins slow
+    _local = threading.local()
+    _ctx = ssl.create_default_context()
+
     def _post(self, endpoint, body):
-        req = urllib.request.Request(endpoint, data=body, method='POST', headers={
-            'Content-Type': 'application/json', 'Neon-Connection-String': self.url,
-            'Neon-Raw-Text-Output': 'true', 'Neon-Array-Mode': 'true'})
-        try:
-            with urllib.request.urlopen(req, timeout=25) as r:
-                return json.loads(r.read())
-        except urllib.error.HTTPError as e:
+        u = urllib.parse.urlsplit(endpoint)
+        headers = {'Content-Type': 'application/json', 'Neon-Connection-String': self.url,
+                   'Neon-Raw-Text-Output': 'true', 'Neon-Array-Mode': 'true'}
+        conns = NeonConn._local.__dict__.setdefault('conns', {})
+        for attempt in (0, 1):
+            conn = conns.get(u.netloc)
+            if conn is None:
+                conn = conns[u.netloc] = http.client.HTTPSConnection(u.netloc, timeout=25, context=NeonConn._ctx)
             try:
-                err = json.loads(e.read() or b'{}')
-            except ValueError:
-                err = {}
-            if err.get('code') == '23505':
-                raise Duplicate(err.get('message', 'duplicate'))
-            raise RuntimeError(f"database error {e.code}: {err.get('message', e.reason)}")
+                conn.request('POST', u.path or '/sql', body, headers)
+                r = conn.getresponse()
+                data = r.read()
+            except (http.client.HTTPException, OSError) as e:
+                conn.close()
+                conns.pop(u.netloc, None)
+                if attempt:                      # a kept-open connection can go stale; retry once on a fresh one
+                    raise OSError(str(e))
+                continue
+            if r.status >= 400:
+                try:
+                    err = json.loads(data or b'{}')
+                except ValueError:
+                    err = {}
+                if err.get('code') == '23505':
+                    raise Duplicate(err.get('message', 'duplicate'))
+                raise RuntimeError(f"database error {r.status}: {err.get('message', r.reason)}")
+            return json.loads(data)
+
+    def batch(self, statements):
+        body = json.dumps({'queries': [{'query': q, 'params': []} for q in statements]}).encode()
+        host = urllib.parse.urlparse(self.url).hostname or ''
+        ep = NeonConn.endpoint or os.environ.get('NEON_HTTP_ENDPOINT') or 'https://' + re.sub(r'^[^.]+\.', 'api.', host) + '/sql'
+        try:
+            self._post(ep, body)
+            NeonConn.endpoint = ep
+        except OSError:
+            for q in statements:                 # fall back to one at a time (this also finds the right endpoint)
+                self.execute(q)
 
     def execute(self, sql, params=()):
         n = iter(range(1, 1000))
@@ -132,16 +160,15 @@ def db():
 # Table names start with "m_" so the app can share a Neon database with Book Shelf without touching its tables.
 def init():
     if DATABASE_URL:
-        con = NeonConn(DATABASE_URL)
-        for stmt in ('CREATE TABLE IF NOT EXISTS m_users(id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, '
+        NeonConn(DATABASE_URL).batch([
+                     'CREATE TABLE IF NOT EXISTS m_users(id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, '
                      'salt BYTEA NOT NULL, hash BYTEA NOT NULL, created DOUBLE PRECISION NOT NULL)',
                      'CREATE TABLE IF NOT EXISTS m_sessions(token_hash TEXT PRIMARY KEY, '
                      'user_id BIGINT NOT NULL REFERENCES m_users(id) ON DELETE CASCADE, expires DOUBLE PRECISION NOT NULL)',
                      'CREATE TABLE IF NOT EXISTS m_libraries(user_id BIGINT PRIMARY KEY REFERENCES m_users(id) ON DELETE CASCADE, '
                      'data TEXT NOT NULL, updated DOUBLE PRECISION NOT NULL)',
                      'CREATE TABLE IF NOT EXISTS m_shares(id TEXT PRIMARY KEY, '
-                     'user_id BIGINT UNIQUE NOT NULL REFERENCES m_users(id) ON DELETE CASCADE, created DOUBLE PRECISION NOT NULL)'):
-            con.execute(stmt)
+                     'user_id BIGINT UNIQUE NOT NULL REFERENCES m_users(id) ON DELETE CASCADE, created DOUBLE PRECISION NOT NULL)'])
         return
     os.makedirs(os.path.dirname(DB), exist_ok=True)
     with db() as con:

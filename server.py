@@ -14,14 +14,15 @@ import functools, hashlib, hmac, json, os, re, secrets, socket, sqlite3, sys, ti
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DB = os.path.join(os.environ.get('DATA_DIR') or os.path.join(ROOT, 'data'), 'movieshelf.db')
+# On Vercel only /tmp is writable (and it is wiped often), so set DATABASE_URL there.
+DB = os.path.join(os.environ.get('DATA_DIR') or ('/tmp' if os.environ.get('VERCEL') else os.path.join(ROOT, 'data')), 'movieshelf.db')
 TRUST_PROXY = os.environ.get('TRUST_PROXY') == '1'
 MAX_BODY = 8 * 1024 * 1024
 SESSION_DAYS = 30
 PBKDF2_ROUNDS = 200_000
 USERNAME = re.compile(r'^[a-z0-9_.+@-]{3,80}$')   # a plain name or an email address
 IMG_URL = re.compile(r'^https://images\.metahub\.space/(poster|background|logo)/(small|medium|large)/tt\d{5,10}/img$')
-CINE_PATH = re.compile(r'^(catalog|meta)/(movie|series)/[A-Za-z0-9_=%.:+\-]{1,200}\.json$')
+CINE_PATH = re.compile(r'^(catalog|meta)/(movie|series)/(?!.*\.\.)[A-Za-z0-9_=%.:+/\-]{1,200}\.json$')
 CINE_CACHE = {}                      # path -> (time, body)
 IMG_CACHE = {}
 YT_CACHE = {}

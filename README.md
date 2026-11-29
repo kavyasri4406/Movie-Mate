@@ -49,6 +49,17 @@ that fails, `server.py` passes the request on (`/api/cine`). If a film is missin
 - **Reviews** has feeling buttons (😂 Funny, 🥲 Emotional, 🔥 Mass, 🤯 Mind-blowing, 😴 Boring…) that
   find reviews using those words and highlight them.
 
+## Deploy (free): Vercel + Neon
+
+1. On vercel.com choose **Add New → Project** and import this GitHub repository.
+   Framework preset: **Other**. Leave the build command empty.
+2. Under **Environment Variables** add `DATABASE_URL` (a Neon connection string) and `TRUST_PROXY=1`.
+3. Deploy.
+
+Vercel serves `index.html`, `sw.js` and the icons as plain files. Every `/api/...` request goes to
+`api/index.py` (see `vercel.json`), which runs the same code as `server.py`. Vercel keeps no files
+between requests, so `DATABASE_URL` is required for accounts.
+
 ## Deploy (free): Render + Neon
 
 1. Put this folder in a GitHub repository. `data/` and `.env*` are in `.gitignore`.

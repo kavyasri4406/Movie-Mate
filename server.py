@@ -171,7 +171,7 @@ def lan_ip():
 
 
 MOVIE_FIELDS = ('id', 'imdb', 'trailer', 'trailers', 'type', 'title', 'year', 'poster', 'director', 'cast', 'runtime', 'genres',
-                'status', 'liked', 'rating', 'review', 'watched', 'watches', 'lang')
+                'status', 'liked', 'rating', 'review', 'watched', 'watches', 'lang', 'feels')
 
 
 def public_view(data):

@@ -603,24 +603,34 @@ function langPicker(el,get,set){
   };
   paint();
 }
+// tap how a movie felt (more than one is fine)
+function feelPicker(el,get,set){
+  const paint=()=>{const cur=get()||[];
+    el.innerHTML=FEELS.map(f=>`<button type="button" class="chip${cur.includes(f[0])?' on':''}" data-fp="${f[0]}"><span class="emo">${f[1]}</span> ${f[0]}</button>`).join('');
+    el.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{const k=b.dataset.fp,c=(get()||[]).slice(),i=c.indexOf(k);i<0?c.push(k):c.splice(i,1);set(c);paint()})};
+  paint();
+}
+const feelEmo=list=>(list||[]).map(k=>(FEELS.find(f=>f[0]===k)||[])[1]).filter(Boolean).join('');
 function watchedModal(m,again){
-  const re=again||m.status==='watched';let r=re?0:m.rating||0,liked=!!m.liked,lang=m.lang||S.lastLang||'';
+  const re=again||m.status==='watched';let r=re?0:m.rating||0,liked=!!m.liked,lang=m.lang||S.lastLang||'',feels=re?[]:(m.feels||[]).slice();
   openModal(`<h2>${re?'Watched again':'Watched'}: ${esc(m.title)}</h2>
     <label>When did you watch it?</label><input type="date" id="wd" value="${today()}" max="${today()}">
     <label>Watched in</label><div class="lrow" id="wg"></div>
     <label>Your rating</label><div class="stars big" id="ws"></div>
+    <label>How did it feel?</label><div class="lrow" id="wf"></div>
     <button class="toggle${liked?' on':''}" id="wl">${liked?heartFill:ic(I.heart,18)} ${liked?'Liked':'Like'}</button>
     <label>Review (optional)</label><textarea id="wr" placeholder="What did you think?"></textarea>
     ${m.type==='series'?`<label>Time spent watching (minutes, optional)</label><input id="wm" inputmode="numeric" placeholder="${m.runtime?'e.g. '+m.runtime*8:'e.g. 400'}">`:''}
     <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
     bindStars($('#ws'),()=>r,v=>r=v);
     langPicker($('#wg'),()=>lang,v=>lang=v);
+    feelPicker($('#wf'),()=>feels,v=>feels=v);
     $('#wl').onclick=()=>{liked=!liked;$('#wl').classList.toggle('on',liked);$('#wl').innerHTML=(liked?heartFill:ic(I.heart,18))+(liked?' Liked':' Like')};
     $('#c').onclick=closeModal;
     $('#s').onclick=()=>{
       const date=$('#wd').value||today(),mins=$('#wm')?parseInt($('#wm').value)||0:0;
-      if(m.status==='watched'&&m.watched)m.watches.push({date:m.watched,rating:m.rating||0,review:m.review||'',lid:m.lid,lang:m.lang||''});
-      m.status='watched';m.watched=date;m.rating=r;m.liked=liked;m.review=$('#wr').value.trim();m.lang=lang;if(lang)S.lastLang=lang;
+      if(m.status==='watched'&&m.watched)m.watches.push({date:m.watched,rating:m.rating||0,review:m.review||'',lid:m.lid,lang:m.lang||'',feels:m.feels||[]});
+      m.status='watched';m.watched=date;m.rating=r;m.liked=liked;m.review=$('#wr').value.trim();m.lang=lang;m.feels=feels;if(lang)S.lastLang=lang;
       m.lid=addLog(m,date,m.type==='series'?mins:m.runtime,'watch');
       save();closeModal();toast(re?'Rewatch saved':'Marked as watched');
       if(page&&page.type==='movie'&&page.id===m.id)repaint();else openMovie(m);
@@ -791,10 +801,10 @@ function vMovie(){
       <div class="stars" id="rs"></div>
       <textarea id="rv" placeholder="Write what you thought…" style="margin-top:8px">${esc(m.review||'')}</textarea>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px"><span class="saved" id="sv" style="margin:0">Watched on</span><input type="date" id="wdate" value="${esc(m.watched||'')}" max="${today()}" style="max-width:150px;padding:6px 8px;font-size:13px" aria-label="Date watched"></div>
-      ${st==='watched'?`<div class="saved" style="margin:10px 0 6px">Watched in</div><div class="lrow" id="mlang"></div>`:''}
+      ${st==='watched'?`<div class="saved" style="margin:10px 0 6px">Watched in</div><div class="lrow" id="mlang"></div><div class="saved" style="margin:10px 0 6px">How did it feel?</div><div class="lrow" id="mfeel"></div>`:''}
       ${st==='watched'&&(m.rating||m.review)?`<button class="btn sm" id="shr" style="margin-top:12px">${ic(I.share||I.play,15)} Share as image</button>`:''}`}
       ${RO&&m.lang?`<div class="muted" style="font-size:13px;margin-top:6px">Watched in ${esc(m.lang)}</div>`:''}
-      ${m.watches.length?`<div style="margin-top:10px"><div class="sec" style="margin:6px 0">Earlier watches</div>${m.watches.slice().reverse().map((w,i)=>`<div class="hist"><div><b>${nice(w.date)}${w.lang?` · ${esc(w.lang)}`:''}</b>${starsTxt(w.rating)}${w.review?`<p>${esc(w.review)}</p>`:''}</div>${RO?'':`<button class="x" data-wx="${m.watches.length-1-i}">Remove</button>`}</div>`).join('')}</div>`:''}
+      ${m.watches.length?`<div style="margin-top:10px"><div class="sec" style="margin:6px 0">Earlier watches</div>${m.watches.slice().reverse().map((w,i)=>`<div class="hist"><div><b>${nice(w.date)}${w.lang?` · ${esc(w.lang)}`:''} <span class="emo">${feelEmo(w.feels)}</span></b>${starsTxt(w.rating)}${w.review?`<p>${esc(w.review)}</p>`:''}</div>${RO?'':`<button class="x" data-wx="${m.watches.length-1-i}">Remove</button>`}</div>`).join('')}</div>`:''}
     </div>`:''}
     ${st==='watching'&&!RO?`<div class="row" style="margin-bottom:12px"><button class="btn" id="lt">${ic(I.clock,17)} Log time</button><button class="btn y" id="fin">${ic(I.check,17)} Finished</button></div>`:''}
     <div class="box">${m.plot?`<p class="plot">${esc(m.plot)}</p>`:''}<dl class="kv">
@@ -829,6 +839,7 @@ function vMovie(){
   if($('#rv')){let t;$('#rv').oninput=()=>{$('#sv').textContent='…';clearTimeout(t);t=setTimeout(()=>{m.review=$('#rv').value.trim();save();$('#sv').textContent='Review saved'},600)};
     $('#rv').onblur=()=>{clearTimeout(t);if(m.review!==$('#rv').value.trim()){m.review=$('#rv').value.trim();save()}}}
   if($('#wdate'))$('#wdate').onchange=e=>{const d=e.target.value;if(!d)return;m.watched=d;const l=S.log.find(x=>x.id===m.lid);if(l)l.date=d;save();$('#sv').textContent='Date saved'};
+  if($('#mfeel'))feelPicker($('#mfeel'),()=>m.feels||[],v=>{m.feels=v;save();$('#sv').textContent='Feeling saved'});
   if($('#mlang'))langPicker($('#mlang'),()=>m.lang||'',l=>{m.lang=l;if(l)S.lastLang=l;save();$('#sv').textContent=l?'Language saved':'Watched on'});
   if($('#again'))$('#again').onclick=()=>watchedModal(m,true);
   if($('#lt'))$('#lt').onclick=()=>logTimeModal(m);
@@ -1083,21 +1094,21 @@ const notesFor=m=>S.notes.filter(n=>n.mid===m.id).sort((a,b)=>b.date.localeCompa
 /* ---------- reviews and notes ---------- */
 function vReviews(){
   const v=$('#view');
-  const all0=S.movies.flatMap(m=>[...(m.status==='watched'||m.review?[{m,date:m.watched||m.added,rating:m.rating,review:m.review,lang:m.lang,cur:1}]:[]),...m.watches.map(w=>({m,...w}))]).filter(r=>r.review||r.rating).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const all0=S.movies.flatMap(m=>[...(m.status==='watched'||m.review?[{m,date:m.watched||m.added,rating:m.rating,review:m.review,lang:m.lang,feels:m.feels,cur:1}]:[]),...m.watches.map(w=>({m,...w}))]).filter(r=>r.review||r.rating||(r.feels||[]).length).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const used=topCounts(all0.map(r=>r.lang),99).map(x=>x[0]);if(revLang&&!used.includes(revLang))revLang='';
   const byLang=all0.filter(r=>!revLang||r.lang===revLang);
-  const feels=FEELS.map(f=>[f,byLang.filter(r=>r.review&&feelRe(f).test(r.review)).length]).filter(x=>x[1]);
-  if(revFeel&&!feels.some(([f])=>f[0]===revFeel))revFeel='';
-  const fe=FEELS.find(f=>f[0]===revFeel),all=fe?byLang.filter(r=>r.review&&feelRe(fe).test(r.review)):byLang;
+  const hasFeel=(r,f)=>(r.feels||[]).includes(f[0])||(!!r.review&&feelRe(f).test(r.review));
+  const feels=FEELS.map(f=>[f,byLang.filter(r=>hasFeel(r,f)).length]);
+  const fe=FEELS.find(f=>f[0]===revFeel),all=fe?byLang.filter(r=>hasFeel(r,fe)):byLang;
   v.innerHTML=`<div class="bighead"><h1>${revView==='reviews'?'Reviews':'Notes'}</h1>${revView==='notes'?`<button class="btn sm y" id="nn">＋ Note</button>`:`<button class="btn sm y" id="wr">＋ Review</button>`}</div>
     <div class="seg"><button data-r="reviews" class="${revView==='reviews'?'on':''}">Reviews · ${all.length}</button><button data-r="notes" class="${revView==='notes'?'on':''}">Notes · ${S.notes.length}</button></div>
     ${revView==='reviews'&&used.length?`<div class="chips"><button class="chip${revLang?'':' on'}" data-rl="">All languages</button>${used.map(l=>`<button class="chip${l===revLang?' on':''}" data-rl="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''}
-    ${revView==='reviews'&&feels.length?`<div class="chips">${feels.map(([f,n])=>`<button class="chip${f[0]===revFeel?' on':''}" data-fe="${f[0]}"><span class="emo">${f[1]}</span> ${f[0]}<em>${n}</em></button>`).join('')}</div>`:''}
+    ${revView==='reviews'?`<div class="chips">${feels.map(([f,n])=>`<button class="chip${f[0]===revFeel?' on':''}"${n?'':' style="opacity:.55"'} data-fe="${f[0]}"><span class="emo">${f[1]}</span> ${f[0]}<em>${n}</em></button>`).join('')}</div>`:''}
     <div class="tools"><input id="rq" placeholder="${revView==='reviews'?'Search reviews: a word, a feeling…':'Search notes…'}" autocomplete="off"></div><div id="rl"></div>`;
   const paint=()=>{const q=normT($('#rq').value),el=$('#rl');
     const raw=$('#rq').value.trim(),qre=raw.length>1?new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'):null;
     if(revView==='reviews'){const list=all.filter(r=>!q||normT(r.m.title+' '+r.review).includes(q));
-      el.innerHTML=list.length?list.map(r=>`<button class="rv" data-m="${r.m.id}"><span class="c">${postHTML(r.m)}</span><span style="min-width:0;flex:1"><b>${esc(r.m.title)} <small style="display:inline">${esc(r.m.year||'')}</small></b><small>${starsTxt(r.rating)} ${r.m.liked&&r.cur?'<span class="heart">♥</span>':''} ${r.cur?'':'· earlier watch'} · ${nice(r.date)}${r.lang?` · ${esc(r.lang)}`:''}</small>${r.review?`<p>${markText(r.review,[fe&&feelRe(fe),qre])}</p>`:''}</span></button>`).join('')
+      el.innerHTML=list.length?list.map(r=>`<button class="rv" data-m="${r.m.id}"><span class="c">${postHTML(r.m)}</span><span style="min-width:0;flex:1"><b>${esc(r.m.title)} <small style="display:inline">${esc(r.m.year||'')}</small></b><small>${starsTxt(r.rating)} ${r.m.liked&&r.cur?'<span class="heart">♥</span>':''}${(r.feels||[]).length?` <span class="emo">${feelEmo(r.feels)}</span>`:''} ${r.cur?'':'· earlier watch'} · ${nice(r.date)}${r.lang?` · ${esc(r.lang)}`:''}</small>${r.review?`<p>${markText(r.review,[fe&&feelRe(fe),qre])}</p>`:''}</span></button>`).join('')
         :`<div class="empty"><div class="big">✍️</div>${q?'No reviews match.':'No reviews yet. Mark a movie as watched and write what you thought.'}</div>`;
       bindCells(el)}
     else{const list=S.notes.filter(n=>!q||normT(n.text+' '+((movie(n.mid)||{}).title||'')).includes(q)).sort((a,b)=>b.date.localeCompare(a.date));

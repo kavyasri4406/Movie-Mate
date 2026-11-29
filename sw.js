@@ -1,6 +1,6 @@
 // Movie Shelf service worker: keeps the app available offline.
 // The page is fetched fresh when online; the /api/ calls and movie data are never cached here.
-const CACHE = 'movieshelf-v2';   // bump to make phones drop the old copy
+const CACHE = 'movieshelf-v3';   // bump to make phones drop the old copy
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png'];
 
 self.addEventListener('install', e => {

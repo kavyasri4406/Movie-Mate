@@ -1,4 +1,4 @@
-# Movie Shelf: one small Python server that serves the app and stores accounts.
+# MovieMate: one small Python server that serves the app and stores accounts.
 FROM python:3.12-slim
 WORKDIR /app
 COPY . .

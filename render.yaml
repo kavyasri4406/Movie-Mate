@@ -2,7 +2,7 @@
 # in the Render dashboard so accounts survive restarts; the free plan has no disk.
 services:
   - type: web
-    name: movie-shelf
+    name: moviemate
     runtime: docker
     plan: free
     healthCheckPath: /index.html

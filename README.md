@@ -1,4 +1,4 @@
-# Movie Shelf
+# MovieMate
 A movie and TV tracker, made the same way as Book Shelf: a **Future watch** list, **Watching**,
 **Watched** with star ratings and reviews (re-watches keep their own date, rating and review),
 a **Liked** list, your own lists, notes, a watch calendar with week streaks, stats (films and hours
@@ -56,7 +56,7 @@ that fails, `server.py` passes the request on (`/api/cine`). If a film is missin
    **New → Blueprint**, which reads `render.yaml`.
 3. Add the environment variables `DATABASE_URL` (a Neon connection string) and `TRUST_PROXY=1`.
 
-The tables are named `m_users`, `m_sessions`, `m_libraries` and `m_shares`, so Movie Shelf can use
+The tables are named `m_users`, `m_sessions`, `m_libraries` and `m_shares`, so MovieMate can use
 the same Neon database as Book Shelf without touching its tables.
 
 | Setting | What it does |

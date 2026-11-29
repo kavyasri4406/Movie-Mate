@@ -1,6 +1,6 @@
 {
-  "name": "Movie Shelf",
-  "short_name": "Movie Shelf",
+  "name": "MovieMate",
+  "short_name": "MovieMate",
   "description": "Track movies to watch, rate and review what you watched, and keep a list of favourites.",
   "start_url": "./index.html",
   "scope": "./",

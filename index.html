@@ -6,7 +6,7 @@
 <!-- colour emoji for computers that have no emoji font (only the needed pieces download) -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap">
-<title>Movie Shelf</title>
+<title>MovieMate</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#120c0d">
 <link rel="icon" href="assets/icons/icon-192.png">
@@ -937,7 +937,7 @@ function cardBase(bgImg){
 }
 function cardFooter(ctx){
   ctx.textAlign='center';ctx.fillStyle=CARD.accent;ctx.fillRect(470,1772,140,6);
-  ctx.fillStyle=CARD.muted;ctx.font='600 34px system-ui,sans-serif';ctx.fillText(`${profileName()} · Movie Shelf`,540,1840);
+  ctx.fillStyle=CARD.muted;ctx.font='600 34px system-ui,sans-serif';ctx.fillText(`${profileName()} · MovieMate`,540,1840);
 }
 async function shareReview(m){
   toast('Making your card…');
@@ -1216,7 +1216,7 @@ function vProfile(){
       <button id="imp">${ic(I.up,20)}Restore from a backup</button>
       ${auth?`<button id="lo" class="danger">${ic(I.out,20)}Log out</button>`:''}
     </div>
-    <p class="muted center" style="font-size:11px;margin-top:18px">Movie details and posters from Cinemeta (IMDb data).<br>${plural(W.length,'watch')} logged · Movie Shelf</p>`;
+    <p class="muted center" style="font-size:11px;margin-top:18px">Movie details and posters from Cinemeta (IMDb data).<br>${plural(W.length,'watch')} logged · MovieMate</p>`;
   $('#pe').onclick=()=>openModal(`<h2>Edit profile</h2><label>Your name</label><input id="pn" maxlength="30" value="${esc(profileName())}">
     <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
     $('#c').onclick=closeModal;$('#s').onclick=()=>{const n=$('#pn').value.trim();if(!n)return;S.name=n;save();closeModal();render()}});
@@ -1224,9 +1224,9 @@ function vProfile(){
   if($('#lo'))$('#lo').onclick=logOut;
   $('#theme').onclick=()=>{page={type:'theme'};render()};
   $('#share').onclick=shareModal;
-  $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`movie-shelf-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`moviemate-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
   $('#imp').onclick=()=>{const f=$('#pick');f.value='';f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text());if(!Array.isArray(d.movies))throw 0;
-      if(!confirm(`Replace your movies with the ${d.movies.length} in this backup?`))return;S=d;ensure();save();render();toast('Backup restored')}catch(e){toast('That file is not a Movie Shelf backup')}};f.click()};
+      if(!confirm(`Replace your movies with the ${d.movies.length} in this backup?`))return;S=d;ensure();save();render();toast('Backup restored')}catch(e){toast('That file is not a MovieMate backup')}};f.click()};
 }
 async function shareModal(){
   if(!auth){toast('Log in first to get a share link');return showGate()}
@@ -1271,7 +1271,7 @@ async function viewShared(){
   const v=$('#view');v.innerHTML='<div class="empty">Opening…</div>';
   let j;
   try{j=await api('shared/'+encodeURIComponent(SHARE_ID))}
-  catch(e){v.innerHTML=`<div class="empty"><p>${esc(e.status===404?'This page is not shared any more.':e.message)}</p><a class="btn sm y" href="${location.pathname}">Open Movie Shelf</a></div>`;return}
+  catch(e){v.innerHTML=`<div class="empty"><p>${esc(e.status===404?'This page is not shared any more.':e.message)}</p><a class="btn sm y" href="${location.pathname}">Open MovieMate</a></div>`;return}
   S=Object.assign(EMPTY(),j.data||{},{theme:S.theme});ensure();
   document.title=j.name+"'s movies";
   const paint=()=>{
@@ -1279,7 +1279,7 @@ async function viewShared(){
     v.innerHTML=`<div class="hhead"><div class="avatar">${esc(j.name[0].toUpperCase())}</div><div><i>Shared with you</i><b>${esc(j.name)}'s movies</b></div></div>
       <div class="chips">${[['watched','Watched'],['liked','♥ Liked'],['reviews','Reviews'],['watchlist','Future watch'],['watching','Watching']].map(([k,l])=>`<button class="chip${shareFilter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
       ${!list.length?'<div class="empty">Nothing here.</div>':shareFilter==='reviews'?list.map(m=>`<button class="rv" data-m="${m.id}"><span class="c">${postHTML(m)}</span><span style="flex:1;min-width:0"><b>${esc(m.title)}</b><small>${starsTxt(m.rating)} ${m.liked?'♥':''}</small><p>${esc(m.review)}</p></span></button>`).join(''):`<div class="grid">${list.map(cellHTML).join('')}</div>`}
-      <div class="center" style="margin-top:24px"><a class="btn sm" href="${location.pathname}">Make your own Movie Shelf</a></div>`;
+      <div class="center" style="margin-top:24px"><a class="btn sm" href="${location.pathname}">Make your own MovieMate</a></div>`;
     $$('[data-f]',v).forEach(b=>b.onclick=()=>{shareFilter=b.dataset.f;paint()});
     $$('[data-m]',v).forEach(b=>b.onclick=()=>{page={type:'movie',id:b.dataset.m};vMovie();$('#pb').onclick=()=>{page=null;paint()}});
   };
@@ -1329,7 +1329,7 @@ async function logOut(){
 }
 function showGate(msg){
   const g=$('#gate');let last='';try{last=localStorage.getItem(LKEY)||''}catch(e){}
-  g.innerHTML=`<img class="logo" src="assets/icons/icon-192.png" alt=""><h2>Movie Shelf</h2><p class="center" style="margin:0 0 18px;color:#cbb">Log in to keep your movies on any device.</p>
+  g.innerHTML=`<img class="logo" src="assets/icons/icon-192.png" alt=""><h2>MovieMate</h2><p class="center" style="margin:0 0 18px;color:#cbb">Log in to keep your movies on any device.</p>
     <label>Email or username</label><input id="gu" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(last)}">
     <label>Password (6 characters or more)</label><input id="gp" type="password" autocomplete="current-password">
     <div class="err" id="ge">${esc(msg||'')}</div>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Movie Shelf server: serves the app and stores each account's movies.
+"""MovieMate server: serves the app and stores each account's movies.
 
 Run:  python3 server.py [port]      (default: $PORT, else 8766)
 Accounts live in movieshelf.db (SQLite) inside $DATA_DIR (default: ./data),
@@ -191,7 +191,7 @@ def cinemeta(path):
     hit = CINE_CACHE.get(path)
     if hit and hit[0] > time.time() - 3600:
         return 200, hit[1]
-    req = urllib.request.Request('https://v3-cinemeta.strem.io/' + path, headers={'User-Agent': 'MovieShelf/1.0'})
+    req = urllib.request.Request('https://v3-cinemeta.strem.io/' + path, headers={'User-Agent': 'MovieMate/1.0'})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             body = r.read()
@@ -210,7 +210,7 @@ def poster(url):
     hit = IMG_CACHE.get(url)
     if hit and hit[0] > time.time() - 86400:
         return 200, hit[1], hit[2]
-    req = urllib.request.Request(url, headers={'User-Agent': 'MovieShelf/1.0'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'MovieMate/1.0'})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             ctype = r.headers.get('Content-Type', '')
@@ -270,7 +270,7 @@ def yt_trailers(q):
 
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = 'MovieShelf/1.0'
+    server_version = 'MovieMate/1.0'
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.webmanifest': 'application/manifest+json', '.js': 'text/javascript'}
 
     def end_headers(self):
@@ -435,8 +435,8 @@ if __name__ == '__main__':
     try:
         init()
     except Exception as e:
-        print(f'Movie Shelf could not open its database: {e}', file=sys.stderr, flush=True)
+        print(f'MovieMate could not open its database: {e}', file=sys.stderr, flush=True)
         sys.exit(1)
     where = 'Neon Postgres (DATABASE_URL)' if DATABASE_URL else os.path.dirname(DB)
-    print(f'Movie Shelf running on port {port} (accounts in {where})', flush=True)
+    print(f'MovieMate running on port {port} (accounts in {where})', flush=True)
     ThreadingHTTPServer(('0.0.0.0', port), functools.partial(Handler, directory=ROOT)).serve_forever()

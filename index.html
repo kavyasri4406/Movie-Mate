@@ -800,7 +800,7 @@ function vMovie(){
       ${RO?(m.review?`<p class="plot" style="white-space:pre-wrap">${esc(m.review)}</p>`:'<div class="muted">No review.</div>'):`
       <div class="stars" id="rs"></div>
       <textarea id="rv" placeholder="Write what you thought…" style="margin-top:8px">${esc(m.review||'')}</textarea>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px"><span class="saved" id="sv" style="margin:0">Watched on</span><input type="date" id="wdate" value="${esc(m.watched||'')}" max="${today()}" style="max-width:150px;padding:6px 8px;font-size:13px" aria-label="Date watched"></div>
+      <div class="saved" id="sv" style="margin:6px 0 0;min-height:16px"></div>
       ${st==='watched'?`<div class="saved" style="margin:10px 0 6px">Watched in</div><div class="lrow" id="mlang"></div><div class="saved" style="margin:10px 0 6px">How did it feel?</div><div class="lrow" id="mfeel"></div>`:''}
       ${st==='watched'&&(m.rating||m.review)?`<button class="btn sm" id="shr" style="margin-top:12px">${ic(I.share||I.play,15)} Share as image</button>`:''}`}
       ${RO&&m.lang?`<div class="muted" style="font-size:13px;margin-top:6px">Watched in ${esc(m.lang)}</div>`:''}
@@ -838,9 +838,8 @@ function vMovie(){
   if($('#rs'))bindStars($('#rs'),()=>m.rating||0,r=>{m.rating=r;save();$('#sv').textContent='Saved'});
   if($('#rv')){let t;$('#rv').oninput=()=>{$('#sv').textContent='…';clearTimeout(t);t=setTimeout(()=>{m.review=$('#rv').value.trim();save();$('#sv').textContent='Review saved'},600)};
     $('#rv').onblur=()=>{clearTimeout(t);if(m.review!==$('#rv').value.trim()){m.review=$('#rv').value.trim();save()}}}
-  if($('#wdate'))$('#wdate').onchange=e=>{const d=e.target.value;if(!d)return;m.watched=d;const l=S.log.find(x=>x.id===m.lid);if(l)l.date=d;save();$('#sv').textContent='Date saved'};
   if($('#mfeel'))feelPicker($('#mfeel'),()=>m.feels||[],v=>{m.feels=v;save();$('#sv').textContent='Feeling saved'});
-  if($('#mlang'))langPicker($('#mlang'),()=>m.lang||'',l=>{m.lang=l;if(l)S.lastLang=l;save();$('#sv').textContent=l?'Language saved':'Watched on'});
+  if($('#mlang'))langPicker($('#mlang'),()=>m.lang||'',l=>{m.lang=l;if(l)S.lastLang=l;save();$('#sv').textContent=l?'Language saved':''});
   if($('#again'))$('#again').onclick=()=>watchedModal(m,true);
   if($('#lt'))$('#lt').onclick=()=>logTimeModal(m);
   if($('#fin'))$('#fin').onclick=()=>watchedModal(m);

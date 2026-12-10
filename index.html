@@ -1208,7 +1208,7 @@ function vProfile(){
       ${auth?`<div style="padding:14px"><div style="font-size:14px">Signed in as <b>${esc(auth.username)}</b></div><div class="sync" id="sync">${esc(syncState||'Saved to your account')}</div></div>`
         :`<button id="login">${ic(I.user,20)}Log in or create an account<em>keep your movies on every device</em></button>`}
       <button id="share">${ic(I.share,20)}Share my movies<em>${auth?'a link':'needs an account'}</em></button>
-      <button id="theme">${ic(I.palette,20)}Theme<em>${esc((APP_THEMES[S.theme]||APP_THEMES.cinema)[0])}</em></button>
+      <button id="theme">${ic(I.palette,20)}Theme<em>${esc(themeName())}</em></button>
     </div>
     <div class="plist">
       <button id="exp">${ic(I.down,20)}Download a backup</button>
@@ -1249,15 +1249,26 @@ const APP_THEMES={
   neon:['Neon Night','Arcade purple with neon pink.','#120b24','#1c1236','#281a48','#f2eaff','#9d8dc4','#35265c','#ff3d9a','#20031a','#4ee6ff'],
   ocean:['Drive-in','Night blue and sodium orange.','#0b1622','#122233','#1a2e44','#e8f1fa','#8aa2bb','#24405c','#ff8a2a','#1a0d00','#ffd166'],
   forest:['Evergreen','Pine green, cranberry and gold.','#10221b','#193027','#223d32','#eef3e6','#8fa896','#2f4c40','#c2414e','#fff3ee','#e0b85a'],
-  sakura:['Sakura','Plum black and blossom pink.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850']};
+  sakura:['Sakura','Plum black and blossom pink.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850'],
+  sunset:['Golden Hour','Dusky purple with a warm orange sky.','#1d1220','#2a1a2e','#38223c','#fbeee6','#b598a8','#4a2f4d','#ff7a45','#2a0e00','#ffc15e'],
+  matrix:['Hacker','Black screen, green code.','#030a05','#0b170e','#122216','#d8ffe0','#6fa57a','#1d3523','#2bea6a','#00200a','#b6ff4a'],
+  royal:['Red Carpet','Deep purple and award gold.','#140d22','#1f1533','#2b1e45','#f3edff','#a497c2','#3a2b5c','#e8b33a','#1e1300','#e8b33a'],
+  ice:['Ice','Cool white and frosty blue.','#eef4fa','#e2ebf5','#d3e0ee','#122236','#5f7690','#c4d4e6','#2a6fdb','#ffffff','#d08a10'],
+  paper:['Paper','Plain white, easy to read.','#ffffff','#f4f4f5','#e9e9ec','#18181b','#71717a','#dcdce0','#18181b','#ffffff','#d4900c'],
+  coffee:['Coffee','Espresso brown and caramel.','#17110d','#231a14','#30241b','#f4ebe2','#a8937f','#3f3024','#d08a4a','#1f1006','#e8c07a']};
+const DARK_MQ=matchMedia('(prefers-color-scheme: dark)');
+DARK_MQ.addEventListener?.('change',()=>{if(S.theme==='auto'){applyAppTheme();repaint()}});
+const themeKey=()=>S.theme==='auto'?(DARK_MQ.matches?'cinema':'popcorn'):(APP_THEMES[S.theme]?S.theme:'cinema');
+const themeName=()=>S.theme==='auto'?'Auto':APP_THEMES[themeKey()][0];
 function applyAppTheme(){
-  const t=APP_THEMES[S.theme]||APP_THEMES.cinema,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t,st=document.documentElement.style;
+  const t=APP_THEMES[themeKey()],[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t,st=document.documentElement.style;
   Object.entries({bg,card,card2,fg,muted,line,accent,accentfg,gold,nav:card2+'e6'}).forEach(([k,v])=>st.setProperty('--'+k,v));
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=bg;
 }
 function vTheme(){
-  const v=$('#view'),cur=APP_THEMES[S.theme]?S.theme:'cinema';
+  const v=$('#view'),cur=S.theme==='auto'?'auto':themeKey(),A=APP_THEMES.cinema,B=APP_THEMES.popcorn;
   v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1>Theme</h1><span></span></div>
+    <button class="thcard${cur==='auto'?' on':''}" data-th="auto"><span class="thsw" style="background:linear-gradient(135deg,${A[2]} 50%,${B[2]} 50%)"><i style="width:9px;height:22px;background:${A[8]}"></i><i style="flex:1;height:4px;background:${B[8]}"></i></span><span><b>Auto</b><span>Dark at night, light by day — follows your phone.</span></span></button>
     ${Object.entries(APP_THEMES).map(([k,t])=>`<button class="thcard${cur===k?' on':''}" data-th="${k}"><span class="thsw" style="background:${t[2]}"><i style="width:9px;height:22px;background:${t[8]}"></i><i style="flex:1;height:4px;background:${t[5]};box-shadow:0 8px 0 ${t[6]},0 -8px 0 ${t[10]}"></i></span><span><b>${t[0]}</b><span>${t[1]}</span></span></button>`).join('')}`;
   $('#pb').onclick=()=>{page=null;render()};
   $$('[data-th]',v).forEach(x=>x.onclick=()=>{S.theme=x.dataset.th;applyAppTheme();save();repaint()});

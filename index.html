@@ -145,6 +145,10 @@
   .rv b{display:block;font:700 15px Georgia,serif}.rv small{display:block;font-size:11.5px;color:var(--muted);margin:2px 0}
   .rv p{margin:6px 0 0;font:15px/1.5 Georgia,serif;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
   .rv .heart{color:#ff4d6d}
+  .cr{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:3px}.cr>span:first-child{width:64px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cr em{color:var(--muted);font-size:11.5px}
+  .ctag{display:inline-block;margin-top:6px;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--fg)}.ctag.d{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+  .cmpbox{display:flex;gap:10px;margin:4px 0 14px}.cmpbox>div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center}
+  .cmpbox b{display:block;font:700 28px Georgia,serif;color:var(--gold)}.cmpbox span{font-size:12px;color:var(--muted)}
   .note{padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left}
   .note p{font:16px/1.45 Georgia,serif;margin:0 0 6px;white-space:pre-wrap}.note small{font-size:12px;color:var(--muted)}
   /* stats */
@@ -1233,7 +1237,7 @@ async function shareModal(){
   let s;try{await push();s=await api('share','POST',{})}catch(e){openModal(`<h2>Share my movies</h2><div class="muted">${esc(e.message)}</div>`);return}
   const u=new URL(location.href);u.search='?u='+encodeURIComponent(s.id);u.hash='';
   if(/^(localhost|127\.|\[::1\])/.test(u.hostname)&&s.lan)u.hostname=s.lan;   // a link others on your Wi-Fi can open
-  openModal(`<h2>Share my movies</h2><p class="muted" style="font-size:13px;margin:0">Anyone with this link can see your movies, ratings, likes and reviews. Not your notes or your email.</p>
+  openModal(`<h2>Share my movies</h2><p class="muted" style="font-size:13px;margin:0">Anyone with this link can see your movies, ratings, likes and reviews. Not your notes or your email. Friends who open it see how your ratings compare with theirs.</p>
     <div class="linkbox"><input id="sl" readonly value="${esc(u.href)}"><button class="btn sm y" id="cp">Copy</button></div>
     <div class="row" style="margin-top:14px">${navigator.share?'<button class="btn" id="ns">Share…</button>':''}<button class="btn r" id="us">Stop sharing</button></div>`,()=>{
     $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(u.href);toast('Link copied')}catch(e){$('#sl').select();document.execCommand('copy');toast('Link copied')}};
@@ -1275,8 +1279,32 @@ function vTheme(){
 }
 
 /* ---------- a shared page: read only ---------- */
-let shareFilter='watched';
+let shareFilter='';
+const filmKey=m=>m.imdb||(String(m.title||'').toLowerCase().replace(/[^a-z0-9]/g,'')+'|'+(m.year||''));
+function compareHTML(mine,theirs,name){
+  const W=l=>l.filter(m=>m.status==='watched'), byKey=new Map(mine.map(m=>[filmKey(m),m]));
+  const myWatched=W(mine);
+  if(!myWatched.length)return`<div class="empty"><p>Mark some movies as watched in your own MovieMate, then open this link again to compare with ${esc(name)}.</p><a class="btn sm y" href="${location.pathname}">Open my MovieMate</a></div>`;
+  const both=W(theirs).map(f=>({f,y:byKey.get(filmKey(f))})).filter(x=>x.y&&x.y.status==='watched');
+  const rated=both.filter(x=>x.f.rating&&x.y.rating);
+  const gap=x=>Math.abs(x.f.rating-x.y.rating);
+  const match=rated.length?Math.round(100-rated.reduce((a,x)=>a+gap(x),0)/rated.length*25):null;
+  both.sort((a,b)=>((b.f.rating&&b.y.rating)?gap(b):-1)-((a.f.rating&&a.y.rating)?gap(a):-1));
+  const seen=new Set(mine.filter(m=>m.status==='watched').map(filmKey));
+  const recs=W(theirs).filter(f=>(f.rating>=4||f.liked)&&!seen.has(filmKey(f))).sort((a,b)=>(b.rating||0)-(a.rating||0));
+  const night=theirs.filter(f=>f.status==='watchlist'&&byKey.get(filmKey(f))?.status==='watchlist');
+  const who=(label,m)=>`<span class="cr"><span>${esc(label)}</span>${m.rating?starsTxt(m.rating):'<em>no rating</em>'}${m.liked?' <span class="heart">♥</span>':''}</span>`;
+  const row=({f,y})=>{const g=f.rating&&y.rating?gap({f,y}):null;
+    return`<button class="rv" data-m="${f.id}"><span class="c">${postHTML(f)}</span><span style="flex:1;min-width:0"><b>${esc(f.title)}</b><small>${esc(f.year||'')}</small>${who('You',y)}${who(name,f)}${g===0?'<span class="ctag">Same rating 🤝</span>':g>=2?'<span class="ctag d">You really disagree 😮</span>':''}</span></button>`};
+  const mini=list=>`<div class="hrow">${list.slice(0,20).map(cellHTML).join('')}</div>`;
+  return`<div class="cmpbox"><div><b>${both.length}</b><span>watched by you both</span></div><div><b>${match===null?'–':match+'%'}</b><span>taste match${rated.length?` · ${rated.length} rated`:''}</span></div></div>
+    ${night.length?`<h3 class="sec">You both want to watch</h3><p class="muted" style="margin:-4px 0 10px">A movie night idea.</p>${mini(night)}`:''}
+    ${recs.length?`<h3 class="sec">${esc(name)} loved, you haven't seen</h3>${mini(recs)}`:''}
+    <h3 class="sec">Movies you both watched</h3>
+    ${both.length?(rated.length>1?'<p class="muted" style="margin:-4px 0 6px">Biggest differences first.</p>':'')+both.map(row).join(''):`<div class="empty">No movies in common yet.</div>`}`;
+}
 async function viewShared(){
+  const MINE=(S&&S.movies)||[];
   $('#nav').style.display='none';
   const v=$('#view');v.innerHTML='<div class="empty">Opening…</div>';
   let j;
@@ -1284,11 +1312,13 @@ async function viewShared(){
   catch(e){v.innerHTML=`<div class="empty"><p>${esc(e.status===404?'This page is not shared any more.':e.message)}</p><a class="btn sm y" href="${location.pathname}">Open MovieMate</a></div>`;return}
   S=Object.assign(EMPTY(),j.data||{},{theme:S.theme});ensure();
   document.title=j.name+"'s movies";
+  const first=j.name.split(/[\s@]/)[0]||j.name;
+  if(!shareFilter)shareFilter=MINE.some(m=>m.status==='watched')?'compare':'watched';
   const paint=()=>{
-    const list=shareFilter==='liked'?S.movies.filter(m=>m.liked):shareFilter==='reviews'?S.movies.filter(m=>m.review):S.movies.filter(m=>m.status===shareFilter);
+    const list=shareFilter==='compare'?[]:shareFilter==='liked'?S.movies.filter(m=>m.liked):shareFilter==='reviews'?S.movies.filter(m=>m.review):S.movies.filter(m=>m.status===shareFilter);
     v.innerHTML=`<div class="hhead"><div class="avatar">${esc(j.name[0].toUpperCase())}</div><div><i>Shared with you</i><b>${esc(j.name)}'s movies</b></div></div>
-      <div class="chips">${[['watched','Watched'],['liked','♥ Liked'],['reviews','Reviews'],['watchlist','Future watch'],['watching','Watching']].map(([k,l])=>`<button class="chip${shareFilter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
-      ${!list.length?'<div class="empty">Nothing here.</div>':shareFilter==='reviews'?list.map(m=>`<button class="rv" data-m="${m.id}"><span class="c">${postHTML(m)}</span><span style="flex:1;min-width:0"><b>${esc(m.title)}</b><small>${starsTxt(m.rating)} ${m.liked?'♥':''}</small><p>${esc(m.review)}</p></span></button>`).join(''):`<div class="grid">${list.map(cellHTML).join('')}</div>`}
+      <div class="chips">${[['compare','Compare with me'],['watched','Watched'],['liked','♥ Liked'],['reviews','Reviews'],['watchlist','Future watch'],['watching','Watching']].map(([k,l])=>`<button class="chip${shareFilter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+      ${shareFilter==='compare'?compareHTML(MINE,S.movies,first):!list.length?'<div class="empty">Nothing here.</div>':shareFilter==='reviews'?list.map(m=>`<button class="rv" data-m="${m.id}"><span class="c">${postHTML(m)}</span><span style="flex:1;min-width:0"><b>${esc(m.title)}</b><small>${starsTxt(m.rating)} ${m.liked?'♥':''}</small><p>${esc(m.review)}</p></span></button>`).join(''):`<div class="grid">${list.map(cellHTML).join('')}</div>`}
       <div class="center" style="margin-top:24px"><a class="btn sm" href="${location.pathname}">Make your own MovieMate</a></div>`;
     $$('[data-f]',v).forEach(b=>b.onclick=()=>{shareFilter=b.dataset.f;paint()});
     $$('[data-m]',v).forEach(b=>b.onclick=()=>{page={type:'movie',id:b.dataset.m};vMovie();$('#pb').onclick=()=>{page=null;paint()}});
